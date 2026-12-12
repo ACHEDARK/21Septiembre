@@ -14,6 +14,45 @@ function eased(value) {
   return t * t * (3 - 2 * t);
 }
 
+// Sale con un pequeño rebote por encima de 1 antes de asentarse.
+function backOut(value) {
+  const t = THREE.MathUtils.clamp(value, 0, 1) - 1;
+  return 1 + 2.70158 * t * t * t + 1.70158 * t * t;
+}
+
+// Piso de pino: un cono cuyas puntas de rama salen y caen, con nieve en las
+// puntas y la cara inferior en sombra (colores por vértice).
+function makeTierGeometry(radius, height, { branches, green, shadow }) {
+  const radialSegments = 84;
+  const heightSegments = 6;
+  const geometry = new THREE.ConeGeometry(radius, height, radialSegments, heightSegments);
+  const positions = geometry.attributes.position;
+  const torsoVertices = (radialSegments + 1) * (heightSegments + 1);
+  const colors = new Float32Array(positions.count * 3);
+  const snow = new THREE.Color(0xf4f8fc);
+  const color = new THREE.Color();
+  for (let vertex = 0; vertex < positions.count; vertex += 1) {
+    const x = positions.getX(vertex);
+    const y = positions.getY(vertex);
+    const z = positions.getZ(vertex);
+    const edge = Math.hypot(x, z) / radius;
+    const angle = Math.atan2(z, x);
+    const tip = Math.abs(Math.cos(angle * branches / 2)) ** 2.5;
+    const push = 1 + edge * edge * (tip * .16 - .05);
+    positions.setXYZ(vertex, x * push, y - edge ** 3 * (tip * .14 + .03) * height, z * push);
+    if (vertex >= torsoVertices) {
+      color.copy(shadow);
+    } else {
+      const snowAmount = THREE.MathUtils.clamp((edge - .78) / .18, 0, 1) * THREE.MathUtils.clamp((tip - .4) / .35, 0, 1);
+      color.copy(shadow).lerp(green, .55 + .45 * tip).lerp(snow, snowAmount);
+    }
+    colors.set([color.r, color.g, color.b], vertex * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function canvasTexture(size, paint) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -408,112 +447,280 @@ export function createChristmasWorld(canvas, { reducedMotion = false } = {}) {
   const tree = new THREE.Group();
   tree.position.z = -5.8;
   treeCenter.add(tree);
-  const tiers = [];
-  const tierMaterialLight = new THREE.MeshToonMaterial({ color: 0x3f8a63, gradientMap: ramp });
-  const tierMaterialDark = new THREE.MeshToonMaterial({ color: 0x2c6a4f, gradientMap: ramp });
-  const snowMaterial = new THREE.MeshToonMaterial({ color: 0xf3f6fb, gradientMap: ramp });
-  const tierCount = 5;
-  for (let index = 0; index < tierCount; index += 1) {
-    const fraction = index / (tierCount - 1);
-    const radius = .55 + fraction * 1.15;
-    const height = .95 + fraction * .25;
-    const y = 1.25 - fraction * 2.05;
-    // Cono con borde ondulado: los pisos del pino se leen como recortes de papel.
-    const geometry = new THREE.ConeGeometry(radius, height, 28, 1);
-    const positions = geometry.attributes.position;
-    for (let vertex = 0; vertex < positions.count; vertex += 1) {
-      if (positions.getY(vertex) < 0) {
-        const angle = Math.atan2(positions.getZ(vertex), positions.getX(vertex));
-        positions.setY(vertex, positions.getY(vertex) - Math.abs(Math.sin(angle * 4.5)) * .1);
-      }
+
+  // Texturas de luz: brillo suave, rayos largos de la estrella y onda expansiva.
+  const glowTexture = canvasTexture(128, (context, size) => {
+    const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    gradient.addColorStop(0, "rgba(255,255,255,1)");
+    gradient.addColorStop(.16, "rgba(255,255,255,.85)");
+    gradient.addColorStop(.42, "rgba(255,255,255,.22)");
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+  });
+  const raysTexture = canvasTexture(512, (context, size) => {
+    const c = size / 2;
+    context.translate(c, c);
+    context.filter = "blur(3px)";
+    for (let ray = 0; ray < 16; ray += 1) {
+      const length = c * (ray % 2 ? .5 : ray % 4 === 0 ? .97 : .78);
+      const width = c * (ray % 2 ? .03 : .05);
+      context.save();
+      context.rotate(ray * TAU / 16);
+      const gradient = context.createLinearGradient(0, 0, 0, -length);
+      gradient.addColorStop(0, "rgba(255,248,222,.95)");
+      gradient.addColorStop(.5, "rgba(255,226,150,.45)");
+      gradient.addColorStop(1, "rgba(255,214,121,0)");
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.moveTo(-width, 0); context.lineTo(0, -length); context.lineTo(width, 0);
+      context.closePath();
+      context.fill();
+      context.restore();
     }
-    geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, index % 2 ? tierMaterialDark : tierMaterialLight);
-    mesh.position.y = y;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * .36, height * .32, 20), snowMaterial);
-    cap.position.y = height * .34;
-    if (index > 0) mesh.add(cap);
-    tree.add(mesh);
-    tiers.push({ mesh, y, reveal: .1 + (tierCount - 1 - index) / tierCount * .7 });
+  });
+  const ringTexture = canvasTexture(256, (context, size) => {
+    const gradient = context.createRadialGradient(size / 2, size / 2, size * .3, size / 2, size / 2, size / 2);
+    gradient.addColorStop(0, "rgba(255,240,200,0)");
+    gradient.addColorStop(.65, "rgba(255,244,214,.85)");
+    gradient.addColorStop(.8, "rgba(255,214,121,.4)");
+    gradient.addColorStop(1, "rgba(255,214,121,0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+  });
+  // Bolas pintadas a mano: franja clara con zigzag y lunares.
+  const ornamentTextures = [
+    ["#c2363f", "#f8ead0", "#f1c065"],
+    ["#3f78b5", "#f8ead0", "#f1c065"],
+    ["#2c6a4f", "#f8ead0", "#e2574c"],
+  ].map(([base, ink, dot]) => canvasTexture(128, (context, size) => {
+    context.fillStyle = base;
+    context.fillRect(0, 0, size, size);
+    context.fillStyle = ink;
+    context.fillRect(0, size * .43, size, size * .14);
+    context.strokeStyle = ink;
+    context.lineWidth = size * .025;
+    for (const [top, bottom] of [[size * .3, size * .37], [size * .7, size * .63]]) {
+      context.beginPath();
+      for (let step = 0; step <= 16; step += 1) {
+        context[step ? "lineTo" : "moveTo"](step * size / 16, step % 2 ? top : bottom);
+      }
+      context.stroke();
+    }
+    context.fillStyle = dot;
+    for (let step = 0; step < 8; step += 1) {
+      context.beginPath();
+      context.arc((step + .5) * size / 8, size * .5, size * .035, 0, TAU);
+      context.fill();
+    }
+  }));
+  const additive = (map, color, opacity = 0) => new THREE.SpriteMaterial({
+    map, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+
+  // Aura cálida detrás del árbol: se enciende con las luces.
+  const aura = new THREE.Sprite(additive(glowTexture, 0xffb860));
+  aura.position.set(0, .1, -1.4);
+  aura.scale.set(6.2, 6.8, 1);
+  tree.add(aura);
+
+  // Pisos del pino: ramas que caen, puntas nevadas y un tono por piso.
+  const TIER_COUNT = 6;
+  const tierMaterial = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
+  const tierSpecs = Array.from({ length: TIER_COUNT }, (_, index) => {
+    const fraction = index / (TIER_COUNT - 1);
+    return { fraction, radius: .42 + fraction * 1.32, height: .86 + fraction * .34, y: 1.32 - fraction * 2.36 };
+  });
+  // Radio exterior del pino a una altura dada (el piso que más sobresale).
+  function surfaceRadius(y) {
+    let best = 0;
+    for (const spec of tierSpecs) {
+      const local = y - spec.y;
+      if (Math.abs(local) <= spec.height / 2) best = Math.max(best, spec.radius * (.5 - local / spec.height));
+    }
+    return best;
   }
-  const topCap = new THREE.Mesh(new THREE.ConeGeometry(.2, .3, 20), snowMaterial);
-  topCap.position.y = 1.62;
-  tiers[0].mesh.add(topCap);
-  topCap.position.set(0, .34, 0);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.14, .2, .55, 12), new THREE.MeshToonMaterial({ color: 0x6b4430, gradientMap: ramp }));
+  const tiers = tierSpecs.map((spec, index) => {
+    const green = new THREE.Color(0x4c9a6a).lerp(new THREE.Color(0x2a6449), spec.fraction);
+    const mesh = new THREE.Mesh(makeTierGeometry(spec.radius, spec.height, {
+      branches: 7 + index, green, shadow: new THREE.Color(0x173d2e),
+    }), tierMaterial);
+    mesh.position.y = spec.y;
+    tree.add(mesh);
+    return { mesh, y: spec.y, twist: index * .55, reveal: (1 - spec.fraction) * .76 };
+  });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.15, .24, .6, 12), new THREE.MeshToonMaterial({ color: 0x5e3a28, gradientMap: ramp }));
   trunk.position.y = -1.5;
   tree.add(trunk);
-  const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12, 0, TAU, 0, Math.PI / 2), snowMaterial);
-  mound.scale.set(1.9, .28, 1);
-  mound.position.y = -1.78;
+  const snowMaterial = new THREE.MeshToonMaterial({ color: 0xdfe8f4, gradientMap: ramp });
+  const MOUND = { x: 2.3, y: .34, z: 2.3, base: -1.78 };
+  // Montículo con borde ondulado y montoncitos, para que no parezca un plato.
+  const moundGeometry = new THREE.SphereGeometry(1, 64, 14, 0, TAU, 0, Math.PI / 2);
+  const moundPositions = moundGeometry.attributes.position;
+  for (let vertex = 0; vertex < moundPositions.count; vertex += 1) {
+    const x = moundPositions.getX(vertex);
+    const z = moundPositions.getZ(vertex);
+    const angle = Math.atan2(z, x);
+    const lump = 1 + .07 * Math.sin(angle * 5 + 1) + .04 * Math.sin(angle * 11);
+    moundPositions.setXYZ(vertex, x * lump, moundPositions.getY(vertex) * (1 + .25 * Math.sin(angle * 3)), z * lump);
+  }
+  moundGeometry.computeVertexNormals();
+  const mound = new THREE.Mesh(moundGeometry, snowMaterial);
+  mound.position.y = MOUND.base;
   tree.add(mound);
+  const moundY = (x, z) => MOUND.base + MOUND.y * Math.sqrt(Math.max(0, 1 - (x / MOUND.x) ** 2 - (z / MOUND.z) ** 2));
 
-  const bulbs = [];
-  const bulbGeometry = new THREE.SphereGeometry(.055, 12, 8);
-  const bulbColors = [0xffd56b, 0xe2574c, 0x8fd0b0, 0xfff1c4, 0xe98fb0];
-  for (let index = 0; index < 34; index += 1) {
-    const progress = (index + .5) / 34;
-    const angle = index * 2.399;
-    const y = 1.35 - progress * 2.55;
-    const radius = (.18 + progress * 1.45) * .92;
-    const bulb = new THREE.Mesh(bulbGeometry, new THREE.MeshBasicMaterial({ color: bulbColors[index % bulbColors.length] }));
-    bulb.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-    bulb.scale.setScalar(.001);
-    tree.add(bulb);
-    bulbs.push({ mesh: bulb, progress });
+  // La estrella guía sube en espiral desde la base hasta la punta.
+  const STAR_Y = 2;
+  const guidePosition = (t, target) => {
+    const angle = t * TAU * 2.6;
+    const radius = (1 - t) * 1.95 + .08;
+    return target.set(Math.cos(angle) * radius, -1.5 + t * (STAR_Y + 1.5), Math.sin(angle) * radius + .4);
+  };
+  const revealAtHeight = (y) => (y + 1.5) / (STAR_Y + 1.5);
+
+  // Guirnalda de cuentas doradas que se enrolla detrás de la estrella guía.
+  const BEAD_COUNT = isSmall ? 200 : 280;
+  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(.03, 8, 6),
+    new THREE.MeshToonMaterial({ color: 0xf1c065, emissive: 0x4a3208, gradientMap: ramp }), BEAD_COUNT);
+  const beadReveal = new Float32Array(BEAD_COUNT);
+  const placement = new THREE.Object3D();
+  for (let index = 0; index < BEAD_COUNT; index += 1) {
+    const t = index / (BEAD_COUNT - 1);
+    const y = -1.48 + t * 2.95;
+    const angle = t * TAU * 3.3 + Math.PI;
+    const radius = surfaceRadius(y) * 1.06 + .035;
+    placement.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+    placement.updateMatrix();
+    beads.setMatrixAt(index, placement.matrix);
+    beadReveal[index] = revealAtHeight(y);
   }
+  beads.count = 0;
+  tree.add(beads);
+
+  // Luces: bombillo y halo aditivo que titila; se encienden al paso de la guía.
+  const bulbPalette = [0xffd56b, 0xff7a5c, 0x9be3c0, 0xfff1c4, 0xff9ec4, 0x8cc8ff];
+  const bulbMaterials = bulbPalette.map((color) => new THREE.MeshBasicMaterial({ color }));
+  const bulbGeometry = new THREE.SphereGeometry(.045, 10, 8);
+  const BULB_COUNT = isSmall ? 46 : 62;
+  const bulbs = Array.from({ length: BULB_COUNT }, (_, index) => {
+    const t = (index + .5) / BULB_COUNT;
+    const y = -1.42 + t * 2.95;
+    const angle = t * TAU * 4.4;
+    const radius = surfaceRadius(y) * 1.08 + .05;
+    const mesh = new THREE.Mesh(bulbGeometry, bulbMaterials[index % bulbPalette.length]);
+    mesh.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+    const glow = new THREE.Sprite(additive(glowTexture, bulbPalette[index % bulbPalette.length]));
+    glow.position.copy(mesh.position);
+    tree.add(mesh, glow);
+    return { mesh, glow, t, reveal: revealAtHeight(y), phase: (index * 2.399) % TAU };
+  });
+
+  // Bolas colgantes: caen desde arriba, rebotan y se balancean.
+  const ornamentMaterials = [
+    ...ornamentTextures.map((map) => new THREE.MeshToonMaterial({ map, gradientMap: ramp })),
+    new THREE.MeshToonMaterial({ color: 0xf1c065, emissive: 0x3a2808, gradientMap: ramp }),
+    new THREE.MeshToonMaterial({ color: 0xe8eef6, gradientMap: ramp }),
+    new THREE.MeshToonMaterial({ color: 0xd9668f, gradientMap: ramp }),
+  ];
+  const capMaterial = new THREE.MeshToonMaterial({ color: 0xc99a3c, gradientMap: ramp });
+  const capGeometry = new THREE.CylinderGeometry(.028, .032, .045, 8);
   const ornaments = [];
-  const ornamentColors = [0xc2363f, 0xf1c065, 0xf3f6fb, 0x6fa8d6];
-  for (let index = 0; index < 16; index += 1) {
-    const progress = .2 + index / 16 * .75;
-    const angle = index * 2.399 + .9;
-    const radius = (.2 + progress * 1.4) * .95;
-    const ornament = new THREE.Mesh(new THREE.SphereGeometry(.1, 16, 12),
-      new THREE.MeshToonMaterial({ color: ornamentColors[index % ornamentColors.length], gradientMap: ramp }));
-    ornament.position.set(Math.cos(angle) * radius, 1.3 - progress * 2.45, Math.sin(angle) * radius);
-    ornament.scale.setScalar(.001);
-    tree.add(ornament);
-    ornaments.push({ mesh: ornament, progress });
-  }
+  tierSpecs.forEach((spec, tierIndex) => {
+    const count = tierIndex + 1;
+    for (let slot = 0; slot < count; slot += 1) {
+      const order = ornaments.length;
+      const size = .075 + ((order * 37) % 11) / 11 * .05;
+      const angle = slot / count * TAU + tierIndex * .9 + .4;
+      const y = spec.y - spec.height / 2 + .1 + (slot % 2) * .12;
+      const radius = surfaceRadius(y) * 1.04 + size * .4;
+      const pivot = new THREE.Group();
+      pivot.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(size, 18, 14), ornamentMaterials[order % ornamentMaterials.length]);
+      ball.position.y = -size - .02;
+      ball.rotation.y = order;
+      pivot.add(ball, new THREE.Mesh(capGeometry, capMaterial));
+      tree.add(pivot);
+      ornaments.push({
+        pivot, y, phase: order * 1.7,
+        start: (tiers[tierIndex].reveal + .2 + slot * .025),
+      });
+    }
+  });
 
+  // Estrella de cinco puntas con núcleo de luz, rayos largos y onda expansiva.
   const starShape = new THREE.Shape();
   for (let index = 0; index < 10; index += 1) {
     const angle = Math.PI * index / 5 - Math.PI / 2;
-    const radius = index % 2 === 0 ? .3 : .14;
+    const radius = index % 2 === 0 ? .36 : .15;
     const x = Math.cos(angle) * radius;
     const y = -Math.sin(angle) * radius;
     index === 0 ? starShape.moveTo(x, y) : starShape.lineTo(x, y);
   }
   starShape.closePath();
   const treeStar = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape, {
-    depth: .08, bevelEnabled: true, bevelThickness: .04, bevelSize: .03, bevelSegments: 2,
-  }), new THREE.MeshToonMaterial({ color: 0xf6c453, emissive: 0x6b4a10, gradientMap: ramp }));
+    depth: .1, bevelEnabled: true, bevelThickness: .05, bevelSize: .035, bevelSegments: 3,
+  }), new THREE.MeshToonMaterial({ color: 0xf6c453, emissive: 0x8a5a10, gradientMap: ramp }));
   treeStar.geometry.center();
-  treeStar.position.y = 1.92;
-  treeStar.scale.setScalar(.001);
+  treeStar.position.y = STAR_Y;
   tree.add(treeStar);
-  const starHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: starRaysTexture, color: 0xffe3a0, transparent: true, opacity: 0, depthWrite: false,
-  }));
-  starHalo.position.y = 1.92;
-  starHalo.scale.setScalar(1.6);
-  tree.add(starHalo);
+  const starCore = new THREE.Sprite(additive(glowTexture, 0xffe6a8));
+  const starRays = new THREE.Sprite(additive(raysTexture, 0xfff1c4));
+  const starHalo = new THREE.Sprite(additive(starRaysTexture, 0xffe3a0));
+  const starRing = new THREE.Sprite(additive(ringTexture, 0xfff1c4));
+  [starCore, starRays, starHalo, starRing].forEach((sprite) => {
+    sprite.position.set(0, STAR_Y, -.05);
+    tree.add(sprite);
+  });
 
-  // La estrella guía y una estela corta de destellos dibujados.
   const guide = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkleTexture, color: 0xffe3a0, transparent: true, opacity: 0, depthWrite: false }));
   guide.scale.setScalar(.7);
   tree.add(guide);
-  const trail = Array.from({ length: 7 }, (_, index) => {
+  const guideGlow = new THREE.Sprite(additive(glowTexture, 0xffd88a));
+  tree.add(guideGlow);
+  const trail = Array.from({ length: 9 }, (_, index) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkleTexture, color: 0xfff1c4, transparent: true, opacity: 0, depthWrite: false }));
-    sprite.scale.setScalar(.42 - index * .04);
+    sprite.scale.setScalar(.42 - index * .035);
     tree.add(sprite);
     return sprite;
   });
-  const guidePosition = (t, target) => {
-    const angle = t * TAU * 2.6;
-    const radius = (1 - t) * 1.55 + .05;
-    return target.set(Math.cos(angle) * radius, -1.5 + t * 3.42, Math.sin(angle) * radius + .4);
-  };
+
+  // Regalos al pie del árbol, sobre el montículo de nieve.
+  const presents = [
+    { x: -1.05, z: 1.8, size: [.52, .38, .46], paper: 0xc2363f, ribbon: 0xf1c065, turn: .3 },
+    { x: .6, z: 1.95, size: [.42, .52, .4], paper: 0x3f78b5, ribbon: 0xf3f6fb, turn: -.25 },
+    { x: 1.75, z: 1.25, size: [.38, .3, .38], paper: 0xf3e3bf, ribbon: 0xc2363f, turn: .5 },
+    { x: -.25, z: 2.2, size: [.3, .26, .3], paper: 0x2c6a4f, ribbon: 0xe2574c, turn: -.6 },
+  ].map(({ x, z, size: [width, height, depth], paper, ribbon, turn }) => {
+    const group = new THREE.Group();
+    const ribbonMaterial = new THREE.MeshToonMaterial({ color: ribbon, gradientMap: ramp });
+    group.add(new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, 3, .03), new THREE.MeshToonMaterial({ color: paper, gradientMap: ramp })));
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(width + .012, height + .012, .07), ribbonMaterial));
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(.07, height + .012, depth + .012), ribbonMaterial));
+    for (const side of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(.065, .022, 6, 14), ribbonMaterial);
+      loop.position.set(side * .06, height / 2 + .04, 0);
+      loop.rotation.set(0, Math.PI / 2, side * .5);
+      group.add(loop);
+    }
+    group.rotation.y = turn;
+    const y = moundY(x, z) + height / 2 - .02;
+    group.position.set(x, y, z);
+    tree.add(group);
+    return { group, y };
+  });
+
+  // Luciérnagas doradas que suben en espiral cuando la estrella se enciende.
+  const fireflyCount = reducedMotion ? 16 : isSmall ? 26 : 40;
+  const fireflies = makeFlakes(fireflyCount, sparkleTexture, { size: [.1, .2] });
+  const fireflyColors = [[1, .86, .5], [1, .95, .8], [1, .7, .55]];
+  for (let index = 0; index < fireflyCount; index += 1) {
+    fireflies.geometry.attributes.aColor.array.set(fireflyColors[index % fireflyColors.length], index * 3);
+  }
+  fireflies.geometry.attributes.aColor.needsUpdate = true;
+  fireflies.material.uniforms.uOpacity.value = 0;
+  fireflies.material.blending = THREE.AdditiveBlending;
+  tree.add(fireflies.points);
 
   // Estallido: estrellas de papel dorado, rojas y verdes que caen despacio.
   const burstCount = reducedMotion ? 30 : 90;
@@ -528,7 +735,7 @@ export function createChristmasWorld(canvas, { reducedMotion = false } = {}) {
   }
   burst.geometry.attributes.aColor.needsUpdate = true;
   burst.material.uniforms.uOpacity.value = 0;
-  burst.points.position.y = 1.92;
+  burst.points.position.y = STAR_Y;
   tree.add(burst.points);
 
   scene.add(treeCenter);
@@ -601,7 +808,7 @@ export function createChristmasWorld(canvas, { reducedMotion = false } = {}) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     const pixelScale = height * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    [...snow, burst].forEach((layer) => { layer.material.uniforms.uScale.value = pixelScale; });
+    [...snow, burst, fireflies].forEach((layer) => { layer.material.uniforms.uScale.value = pixelScale; });
     const visibleHeight = 2 * 40 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     shade.scale.set(visibleHeight * camera.aspect * 1.2, visibleHeight * 1.2, 1);
     // El árbol se aleja en pantallas estrechas para que quepa entero sobre el mensaje.
@@ -704,48 +911,136 @@ export function createChristmasWorld(canvas, { reducedMotion = false } = {}) {
       ceremonyOnState?.(stage);
     }
     shade.material.opacity = eased(elapsed / 1100) * .78;
+    animateTree(elapsed, time);
 
-    // La estrella guía sube en espiral; a su paso crecen los pisos del pino.
-    const climb = eased((elapsed - ceremonyTimes.TREE_FORMING) / (ceremonyTimes.STAR_FORMING - ceremonyTimes.TREE_FORMING));
-    const guideIn = eased((elapsed - ceremonyTimes.SPIRIT_APPEARS) / 600);
-    const guideOut = 1 - eased((elapsed - ceremonyTimes.STAR_FORMING) / 400);
+    if (stage === "GIFT_SECTION") {
+      ceremonyActive = false;
+      ceremonyResolve?.();
+      ceremonyResolve = null;
+    }
+  }
+
+  // Todo el árbol se deriva del tiempo transcurrido: se puede reiniciar o
+  // saltar a cualquier instante sin estado acumulado.
+  function animateTree(elapsed, time) {
+    const T = ceremonyTimes;
+    const motion = reducedMotion ? 0 : 1;
+    const climb = eased((elapsed - T.TREE_FORMING) / (T.STAR_FORMING - T.TREE_FORMING));
+    const sinceBurst = elapsed - T.STAR_BURST;
+
+    // Estrella guía con su estela.
+    const guideIn = eased((elapsed - T.SPIRIT_APPEARS) / 600);
+    const guideOut = 1 - eased((elapsed - T.STAR_FORMING) / 400);
     guide.material.opacity = guideIn * guideOut;
     guidePosition(climb, guide.position);
-    guide.material.rotation = time * .002;
-    guide.scale.setScalar(.62 + Math.sin(time * .006) * .08);
+    guideGlow.position.copy(guide.position);
+    guideGlow.material.opacity = guide.material.opacity * .55;
+    guideGlow.scale.setScalar(1.3 + Math.sin(time * .008) * .15 * motion);
+    guide.material.rotation = time * .002 * motion;
+    guide.scale.setScalar(.62 + Math.sin(time * .006) * .08 * motion);
     trail.forEach((sprite, index) => {
-      guidePosition(Math.max(0, climb - (index + 1) * .018), sprite.position);
+      guidePosition(Math.max(0, climb - (index + 1) * .016), sprite.position);
       sprite.material.opacity = guide.material.opacity * (1 - index / trail.length) * .7 * (climb > 0 ? 1 : 0);
     });
-    tiers.forEach((tier) => {
-      const grow = eased((climb - tier.reveal * .9) / .2);
-      tier.mesh.scale.set(Math.max(.001, grow), Math.max(.001, grow * (.6 + grow * .4)), Math.max(.001, grow));
-    });
-    const trunkIn = eased(climb / .12);
-    trunk.scale.set(1, Math.max(.001, trunkIn), 1);
-    mound.scale.set(1.9 * Math.max(.001, eased(elapsed / 1400)), .28, 1);
-    bulbs.forEach((bulb, index) => {
-      const on = eased((climb - (1 - bulb.progress) * .85) / .12);
-      const twinkle = reducedMotion ? 1 : .85 + .15 * Math.sin(time * .004 + index * 1.7);
-      bulb.mesh.scale.setScalar(Math.max(.001, on * twinkle));
-    });
-    ornaments.forEach((ornament) => {
-      const on = eased((elapsed - ceremonyTimes.STAR_FORMING - ornament.progress * 500) / 450);
-      ornament.mesh.scale.setScalar(Math.max(.001, on));
-    });
-    const starIn = eased((elapsed - ceremonyTimes.STAR_FORMING) / 600);
-    const starPop = starIn < 1 ? starIn * (1 + Math.sin(starIn * Math.PI) * .35) : 1;
-    treeStar.scale.setScalar(Math.max(.001, starPop));
-    treeStar.rotation.y = Math.sin(time * .0012) * .3;
-    starHalo.material.opacity = starIn * (.55 + Math.sin(time * .003) * .12);
-    starHalo.material.rotation = time * .0002;
 
-    const burstAge = (elapsed - ceremonyTimes.STAR_BURST) / 1000;
-    if (burstAge >= 0) {
+    // Montículo, tronco y pisos: cada piso brota girando y rebota un poco.
+    const moundIn = Math.max(.001, eased(elapsed / 1400));
+    mound.scale.set(MOUND.x * moundIn, MOUND.y, MOUND.z * moundIn);
+    trunk.scale.set(1, Math.max(.001, eased(climb / .12)), 1);
+    tiers.forEach((tier) => {
+      const t = (climb - tier.reveal) / .24;
+      const pop = Math.max(.001, backOut(t));
+      const settle = eased(t);
+      tier.mesh.scale.set(pop, Math.max(.001, settle * (.7 + .3 * pop)), pop);
+      tier.mesh.position.y = tier.y - (1 - settle) * .35;
+      tier.mesh.rotation.y = tier.twist + (1 - settle) * 1.6 * motion;
+    });
+
+    // Guirnalda: aparece cuenta a cuenta detrás de la guía.
+    let shown = 0;
+    while (shown < BEAD_COUNT && beadReveal[shown] < climb - .05) shown += 1;
+    beads.count = shown;
+
+    // Luces: se encienden al paso de la guía; al estallar la estrella una ola
+    // de brillo baja desde la punta y después titilan cada una a su ritmo.
+    let lit = 0;
+    bulbs.forEach((bulb) => {
+      const on = eased((climb - bulb.reveal - .03) / .06);
+      lit += on;
+      const twinkle = motion ? .5 + .5 * Math.sin(time * .0035 + bulb.phase) : .7;
+      const wave = sinceBurst > 0 ? Math.exp(-((((sinceBurst / 700) - (1 - bulb.t)) * 4) ** 2)) : 0;
+      const level = on * (.45 + .4 * twinkle + .9 * wave);
+      bulb.mesh.scale.setScalar(Math.max(.001, on * (.85 + .25 * twinkle + .3 * wave)));
+      bulb.glow.material.opacity = Math.min(1, level * .8);
+      bulb.glow.scale.setScalar(Math.max(.001, .24 + level * .22));
+    });
+    lit /= BULB_COUNT;
+
+    // Bolas: caen, rebotan y quedan meciéndose.
+    const formDuration = T.STAR_FORMING - T.TREE_FORMING;
+    ornaments.forEach((ornament) => {
+      const age = elapsed - (T.TREE_FORMING + ornament.start * formDuration);
+      const t = age / 480;
+      const drop = eased(t);
+      ornament.pivot.scale.setScalar(Math.max(.001, backOut(t)));
+      ornament.pivot.position.y = ornament.y + (1 - drop) * .45;
+      const swing = age > 0 ? Math.sin(age * .011) * .45 * Math.exp(-age / 650) : 0;
+      ornament.pivot.rotation.z = motion * (swing + Math.sin(time * .0016 + ornament.phase) * .06);
+      ornament.pivot.rotation.x = motion * Math.sin(time * .0013 + ornament.phase * 1.3) * .04;
+    });
+
+    // Estrella: entra girando, se enciende con un destello y una onda de luz.
+    const starT = (elapsed - T.STAR_FORMING) / 750;
+    const starIn = eased(starT);
+    const ignite = sinceBurst >= 0 ? Math.exp(-sinceBurst / 450) : 0;
+    treeStar.scale.setScalar(Math.max(.001, backOut(starT) * (1 + ignite * .25)));
+    treeStar.rotation.y = motion * ((1 - starIn) * TAU * 1.25 + Math.sin(time * .0012) * .28);
+    starCore.material.opacity = starIn * (.75 + .15 * Math.sin(time * .004) * motion) + ignite * .25;
+    starCore.scale.setScalar(.6 + starIn * .7 + ignite * 1.2);
+    starHalo.material.opacity = starIn * .4;
+    starHalo.material.rotation = -time * .0003 * motion;
+    starHalo.scale.setScalar(1.5 + Math.sin(time * .003) * .1 * motion);
+    starRays.material.opacity = eased((sinceBurst + 250) / 500) * (.62 + .15 * Math.sin(time * .003) * motion) + ignite * .35;
+    starRays.material.rotation = time * .00015 * motion;
+    starRays.scale.setScalar(2.5 + ignite * 1.6 + Math.sin(time * .002) * .12 * motion);
+    const ring = THREE.MathUtils.clamp(sinceBurst / 1100, 0, 1);
+    starRing.material.opacity = sinceBurst >= 0 && ring < 1 ? (1 - ring) * .9 : 0;
+    starRing.scale.setScalar(.4 + eased(ring) * 5.5);
+
+    aura.material.opacity = lit * .28 + starIn * .14 + ignite * .12;
+
+    // Regalos: brotan uno tras otro al pie del árbol.
+    presents.forEach((present, index) => {
+      const t = (sinceBurst - 150 - index * 170) / 520;
+      present.group.scale.setScalar(Math.max(.001, backOut(t)));
+      present.group.position.y = present.y + (1 - eased(t)) * .5;
+    });
+
+    // Luciérnagas en espiral alrededor del pino.
+    const fly = eased(sinceBurst / 900);
+    fireflies.material.uniforms.uOpacity.value = fly * .95;
+    if (fly > 0) {
+      const positions = fireflies.positions;
+      for (let index = 0; index < fireflyCount; index += 1) {
+        const speed = fireflies.speeds[index];
+        const rise = ((time * .00006 * speed * motion) + index / fireflyCount) % 1;
+        const y = -1.5 + rise * 3.4;
+        const angle = fireflies.sway[index] + time * .0005 * speed * motion;
+        const radius = surfaceRadius(y) + .3 + Math.sin(time * .002 + index) * .12 * motion;
+        positions[index * 3] = Math.cos(angle) * radius;
+        positions[index * 3 + 1] = y;
+        positions[index * 3 + 2] = Math.sin(angle) * radius;
+      }
+      fireflies.geometry.attributes.position.needsUpdate = true;
+      fireflies.material.uniforms.uTime.value = time * .001;
+    }
+
+    if (sinceBurst >= 0) {
+      const burstAge = sinceBurst / 1000;
       const positions = burst.positions;
+      const travel = 1 - Math.exp(-2.2 * burstAge);
       for (let index = 0; index < burstCount; index += 1) {
         const velocity = burstVelocity[index];
-        const travel = 1 - Math.exp(-2.2 * burstAge);
         positions[index * 3] = velocity.x * travel * 1.6 + Math.sin(burstAge * 2 + index) * .05;
         positions[index * 3 + 1] = velocity.y * travel * 1.4 - burstAge * burstAge * .22;
         positions[index * 3 + 2] = velocity.z * travel;
@@ -754,13 +1049,8 @@ export function createChristmasWorld(canvas, { reducedMotion = false } = {}) {
       burst.material.uniforms.uTime.value = time * .001;
       burst.material.uniforms.uOpacity.value = 1 - eased((burstAge - 1.4) / 1.6);
     }
-    tree.rotation.y = Math.sin(time * .0003) * .12;
-
-    if (stage === "GIFT_SECTION") {
-      ceremonyActive = false;
-      ceremonyResolve?.();
-      ceremonyResolve = null;
-    }
+    // Un giro lento deja ver la guirnalda y las luces dando la vuelta.
+    tree.rotation.y = motion ? elapsed * .00007 - .35 : 0;
   }
 
   function wake() {
@@ -811,11 +1101,7 @@ export function createChristmasWorld(canvas, { reducedMotion = false } = {}) {
     playGreeting(onState = null) {
       treeCenter.visible = true;
       giftStage.visible = false;
-      tiers.forEach((tier) => tier.mesh.scale.setScalar(.001));
-      bulbs.forEach((bulb) => bulb.mesh.scale.setScalar(.001));
-      ornaments.forEach((ornament) => ornament.mesh.scale.setScalar(.001));
-      treeStar.scale.setScalar(.001);
-      starHalo.material.opacity = 0;
+      animateTree(0, performance.now());
       burst.material.uniforms.uOpacity.value = 0;
       burst.positions.fill(0);
       burst.geometry.attributes.position.needsUpdate = true;
@@ -848,7 +1134,7 @@ export function createChristmasWorld(canvas, { reducedMotion = false } = {}) {
       window.removeEventListener("blur", pointerLeave);
       document.removeEventListener("visibilitychange", visibilityChange);
       gifts.forEach((gift) => gift.userData.textures.forEach((texture) => texture.dispose()));
-      [...flakeTextures, sparkleTexture, starRaysTexture, ramp].forEach((texture) => texture.dispose());
+      [...flakeTextures, ...ornamentTextures, sparkleTexture, starRaysTexture, glowTexture, raysTexture, ringTexture, ramp].forEach((texture) => texture.dispose());
       const geometries = new Set();
       const materials = new Set();
       scene.traverse((object) => {

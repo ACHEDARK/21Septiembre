@@ -7,6 +7,7 @@ import {
 import { celebrations, getDateStatus, isDeveloperPreview } from "../special-dates.js";
 import { icon, mountIcons, setIcon } from "../shared/icons.js";
 import { mountAsciiWindow } from "../christmas-ascii.js";
+import { mountSurprises } from "../christmas-surprises/index.js";
 
 const christmas = celebrations.find((item) => item.id === "navidad");
 if (!christmas || (!getDateStatus(christmas).unlocked && !isDeveloperPreview())) {
@@ -153,8 +154,9 @@ function startChristmas() {
   paintIllustrations();
   mountIcons(document);
   createParallax(reducedMotion);
-  mountAsciiWindow($(".hero-window-frame"), { reducedMotion });
+  const asciiWindow = mountAsciiWindow($(".hero-window-frame"), { reducedMotion });
   const confetti = createConfetti($("#confetti-layer"), reducedMotion);
+  mountSurprises({ confetti, asciiWindow, reducedMotion });
   const wishWriter = createWishWriter($("#wish-writing"), $("#wish-feedback"), reducedMotion);
   const world = createChristmasWorld($("#christmas-world-canvas"), { reducedMotion });
   if (!world) document.body.classList.add("no-webgl");
@@ -434,7 +436,8 @@ function startChristmas() {
     document.body.classList.add("is-entered");
     requestAnimationFrame(() => {
       experience.classList.add("is-visible");
-      $("#regalos").scrollIntoView({ behavior: "auto", block: "start" });
+      // El recorrido empieza desde arriba para ir descubriendo cada capítulo.
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     });
     window.setTimeout(() => {
       intro.hidden = true;
@@ -442,7 +445,7 @@ function startChristmas() {
       ceremony.setAttribute("aria-hidden", "true");
       ceremony.classList.remove("is-active", "is-leaving", "has-message");
       intro.classList.remove("is-ceremony");
-      const title = $("#gift-title");
+      const title = $("#christmas-title");
       title.setAttribute("tabindex", "-1");
       title.focus({ preventScroll: true });
     }, reducedMotion ? 0 : 760);

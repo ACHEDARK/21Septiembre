@@ -20,6 +20,8 @@ const pagesContext = await esbuild.context({
   outbase: "src",
   format: "iife",
   target: "es2020",
+  // DRACOLoader de three usa import.meta.url, que no existe en un bundle IIFE.
+  define: { "import.meta.url": "document.baseURI" },
 });
 await Promise.all([experienceContext.watch(), pagesContext.watch()]);
 if (!process.argv.includes("--watch-only")) {

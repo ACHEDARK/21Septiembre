@@ -21,8 +21,8 @@ export const christmasConfig = {
       note: "Una escena tranquila para mirar despacio.",
     },
     {
-      image: "assets/bear-ornament.webp",
-      alt: "Un pequeño personaje de invierno dentro de un adorno de cristal iluminado.",
+      image: "assets/bear-snow-globe.webp",
+      alt: "Dos ositos con gorro y regalos sentados en una banca dentro de una esfera de nieve, junto a un árbol de Navidad con estrella.",
       caption: "Una estrella para el árbol",
       note: "Que siempre encuentres una luz amable.",
     },

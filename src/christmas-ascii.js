@@ -14,6 +14,8 @@ const NOISE_GLYPHS = "@#%&*+=-:;!?/\\|<>~^01xo";
 const LIGHT_GLYPHS = ["o", "O", "*", "@", "*", "o"];
 const FIRE_GLYPHS = ["^", "(", ")", "{", "}", "*", "'", "~"];
 const STAR_GLYPHS = ["*", "#", "@", "*", "+"];
+const CHAR_STRETCH = 1.9;
+const MESSAGE_GLYPHS = "#@%&8B";
 const SNOW_GLYPHS = ["*", "+", ".", "o", "'"];
 const GLASS_COLOR = "#170f0b";
 const KIND = { base: "0", light: "1", star: "2", fire: "3" };
@@ -197,7 +199,72 @@ export function mountAsciiWindow(frame, { reducedMotion = false } = {}) {
       if (flake.y < 0 || (flake.y / rows) * SWEEP_MS > elapsed) continue;
       glyphAt(-1, flake.x, flake.y, flake.glyph, "#ffffff", flake.alpha);
     }
+    drawMessage(elapsed);
     ctx.globalAlpha = 1;
+  };
+
+  // ---------- Mensaje escondido: los caracteres se reacomodan para escribir un texto ----------
+  let message = null; // { mask, start }
+  const MESSAGE_MS = 5200;
+  const messageMask = (lines) => {
+    const probe = document.createElement("canvas");
+    probe.width = cols;
+    probe.height = rows;
+    const g = probe.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const lineHeight = rows / (lines.length + 1);
+    lines.forEach((line, index) => {
+      // Cada píxel de la máscara es una celda, y las celdas son ~1.9 veces más altas que
+      // anchas: se aplasta el texto en vertical para que en pantalla tenga su forma normal.
+      const size = (lineHeight * 0.85 * CHAR_STRETCH) / 0.72;
+      g.font = `900 ${size}px "Arial Black", Arial, sans-serif`;
+      const fit = Math.min(1, (cols * 0.94) / g.measureText(line).width);
+      g.save();
+      g.translate(cols / 2, lineHeight * (index + 1));
+      g.scale(fit, fit / CHAR_STRETCH);
+      g.fillText(line, 0, 0);
+      g.restore();
+    });
+    const pixels = g.getImageData(0, 0, cols, rows).data;
+    const mask = new Uint8Array(total);
+    for (let i = 0; i < total; i++) mask[i] = pixels[i * 4 + 3] > 60 ? 1 : 0;
+    return mask;
+  };
+  function drawMessage(now) {
+    if (!message) return;
+    const age = now - message.start;
+    if (age > MESSAGE_MS) {
+      message = null;
+      return;
+    }
+    const fade = Math.min(1, age / 400, (MESSAGE_MS - age) / 500);
+    ctx.globalAlpha = 0.86 * fade;
+    ctx.fillStyle = GLASS_COLOR;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const t = now / 1000;
+    for (let i = 0; i < total; i++) {
+      if (!message.mask[i]) continue;
+      const x = i % cols;
+      const y = Math.floor(i / cols);
+      const settle = Math.min(1, Math.max(0, (age - x * 9) / 380));
+      const glyph = settle < 1
+        ? NOISE_GLYPHS[(Math.floor(age / 60) + i * 7) % NOISE_GLYPHS.length]
+        : MESSAGE_GLYPHS[(i + Math.floor(t * 3)) % MESSAGE_GLYPHS.length];
+      const shine = 0.5 + 0.5 * Math.sin(t * 4 - x * 0.25);
+      glyphAt(i, x, y, glyph, shine > 0.7 ? "#fff6d8" : "#ffd36b", fade * (0.65 + 0.35 * settle));
+    }
+  }
+  const api = {
+    showMessage(lines) {
+      message = { mask: messageMask(Array.isArray(lines) ? lines : [lines]), start: reducedMotion ? 600 : elapsed };
+      if (reducedMotion) {
+        drawStatic();
+        drawMessage(600 + 1000);
+        window.setTimeout(() => { message = null; drawStatic(); }, 4200);
+      }
+    },
   };
 
   // Bucle limitado a FPS y pausado fuera de pantalla o con la pestaña oculta.
@@ -222,10 +289,11 @@ export function mountAsciiWindow(frame, { reducedMotion = false } = {}) {
 
   new ResizeObserver(resize).observe(frame);
   resize();
-  if (reducedMotion) return; // resize() ya dibuja la imagen quieta
+  if (reducedMotion) return api; // resize() ya dibuja la imagen quieta
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     update();
   }, { threshold: 0.15 }).observe(frame);
   document.addEventListener("visibilitychange", update);
+  return api;
 }
