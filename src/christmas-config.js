@@ -1,4 +1,6 @@
 // Textos e ilustraciones que forman esta pequeña historia navideña.
+// Las imágenes de los osos se muestran como personajes (polaroids, ventana,
+// sello y tarjetas); el paisaje se dibuja en SVG desde src/christmas-art.js.
 export const christmasConfig = {
   recipientName: "",
   senderName: "Siempre, siempre para ti, mi Pinguinita.",
@@ -19,7 +21,7 @@ export const christmasConfig = {
       note: "Una escena tranquila para mirar despacio.",
     },
     {
-      image: "assets/image copy 4.png",
+      image: "assets/bear-ornament.webp",
       alt: "Un pequeño personaje de invierno dentro de un adorno de cristal iluminado.",
       caption: "Una estrella para el árbol",
       note: "Que siempre encuentres una luz amable.",
@@ -36,6 +38,8 @@ export const christmasConfig = {
       title: "Un respiro",
       hint: "Para esos días que pesan",
       image: "assets/image copy 2.png",
+      alt: "Un osito panda con gorro navideño abraza una manzana roja.",
+      caption: "Una pausa tibia",
       message:
         "Ojalá esta noche te regale una pausa tibia. No tienes que resolverlo todo ahora: también mereces descansar, respirar hondo y dejar que el mundo espere un momento.",
     },
@@ -43,6 +47,8 @@ export const christmasConfig = {
       title: "Un deseo sereno",
       hint: "Para lo que viene",
       image: "assets/image copy 3.png",
+      alt: "Un adorno de cristal con un osito café colgado de una rama de pino.",
+      caption: "Para lo que viene",
       message:
         "Deseo que encuentres lugares donde puedas ser tú, personas que te cuiden bonito y días que se sientan un poco más livianos. Lo mereces sin tener que demostrar nada.",
     },
@@ -50,12 +56,17 @@ export const christmasConfig = {
       title: "Una luz propia",
       hint: "Para guardar contigo",
       image: "assets/image copy 5.png",
+      alt: "Un osito panda baila en la punta de un árbol con dos estrellas en las manos.",
+      caption: "Tu propia luz",
       message:
         "Aunque la vida cambie y cada quien siga su camino, hay cariño que puede quedarse en paz. Que nunca te falte una luz propia para encontrar tu rumbo, a tu ritmo.",
     },
   ],
   hiddenGift: {
     title: "La sorpresa que faltaba",
+    image: "assets/image copy 19.png",
+    alt: "El osito café le ofrece una estrella brillante al osito panda junto a una flor amarilla.",
+    caption: "Para ti, la estrella",
     message:
       "Mi deseo para ti es sencillo: que la vida te devuelva mucho de todo lo bonito que sabes dar. Y que, entre tantas luces, siempre reconozcas la tuya.",
   },
@@ -69,12 +80,4 @@ export const christmasConfig = {
     "Aunque nuestros caminos sigan por separado, guardo con cariño lo bueno y deseo que te encuentres con mucha luz.",
   specialDate: { month: 12, day: 25 },
   musicSrc: "",
-  worldScenes: {
-    opening: "assets/image.png",
-    memories: "assets/image copy 6.png",
-    gifts: "assets/image copy 7.png",
-    letter: "assets/image copy 3.png",
-    winter: "assets/image copy 17.png",
-    closing: "assets/image copy 5.png",
-  },
 };

@@ -1,61 +1,227 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap");
-:root { color-scheme: dark; --midnight:#101326; --ink:#f3edff; --muted:#b4b3cc; --lilac:#d4b7ff; --gold:#f2d58b; --display:"Playfair Display",Georgia,serif; --body:"DM Sans",sans-serif; }
-* { box-sizing:border-box; }
-html { scroll-behavior:smooth; }
-body { margin:0; min-width:320px; min-height:100vh; color:var(--ink); background:radial-gradient(ellipse at 50% 4%,#393357 0,#1a1c35 32%,#101326 75%); font-family:var(--body); }
-[hidden] { display:none !important; }
-a,button { color:inherit; font:inherit; }
-a:focus-visible,button:focus-visible,textarea:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
-.new-year-page { position:relative; isolation:isolate; overflow:hidden; }
-.fireworks { position:fixed; z-index:-1; inset:0; width:100%; height:100%; pointer-events:none; }
-.new-year-header,.new-year-footer { position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 clamp(20px,6vw,88px); }
-.new-year-header { min-height:78px; border-bottom:1px solid #fff2ff16; }
-.new-year-brand { text-decoration:none; color:#e8d9ff; font-size:10px; letter-spacing:.13em; text-transform:uppercase; }
-.new-year-brand span { margin-right:9px; color:var(--gold); font-size:19px; }
-.new-year-date { color:#d1c0f1; font:11px "DM Mono",monospace; letter-spacing:.18em; }
-.new-year-back { color:#c0bed0; font-size:10px; text-decoration:none; }
-.new-year-hero { position:relative; display:flex; min-height:min(920px,calc(100svh - 78px)); flex-direction:column; align-items:center; justify-content:center; padding:70px 23px 100px; text-align:center; }
-.midnight-seal { position:relative; display:flex; align-items:center; justify-content:center; gap:9px; width:152px; height:152px; margin:0 0 33px; border:1px solid #eedda859; border-radius:50%; color:#fff5d4; font:32px "DM Mono",monospace; box-shadow:0 0 75px #bd9cf12a,inset 0 0 46px #d3b7ff12; animation:seal-pulse 4s ease-in-out infinite; }
-.midnight-seal::before,.midnight-seal::after { position:absolute; inset:-11px; content:""; border:1px solid #d9c5ff20; border-radius:48% 52% 55% 45%; transform:rotate(35deg); }
-.midnight-seal::after { inset:-21px; transform:rotate(-28deg); border-color:#f3dc991c; }
-.midnight-seal i { color:var(--gold); font-style:normal; animation:colon-blink 1s step-end infinite; }
-.midnight-seal b { position:absolute; bottom:28px; color:#c6bddf; font:8px var(--body); letter-spacing:.15em; text-transform:uppercase; }
-@keyframes seal-pulse { 50% { box-shadow:0 0 105px #bd9cf148,inset 0 0 56px #d3b7ff1b; transform:scale(1.025); } }
-@keyframes colon-blink { 50% { opacity:.2; } }
-.new-year-kicker { display:flex; align-items:center; justify-content:center; gap:11px; margin:0 0 22px; color:#e5ca91; font-size:9px; letter-spacing:.15em; text-transform:uppercase; }
-.new-year-kicker span { width:21px; height:1px; background:currentColor; }
-.new-year-hero h1,.wish-page-copy h2 { margin:0; font:400 clamp(54px,8vw,102px)/1.08 var(--display); letter-spacing:-.045em; }
-.new-year-hero h1 em,.wish-page-copy h2 em { color:var(--lilac); font-weight:400; }
-.new-year-intro { max-width:490px; margin:24px auto 0; color:#c3c2d2; font-size:14px; line-height:1.9; }
-.wish-cta { display:inline-flex; align-items:center; gap:32px; margin-top:29px; padding:14px 20px; border:1px solid #dcc9fc70; border-radius:28px; color:#f3e9ff; background:#ffffff08; font-size:11px; text-decoration:none; transition:background .25s,transform .25s; }
-.wish-cta:hover { background:#ffffff14; transform:translateY(-2px); }
-.wish-cta span { color:var(--gold); font-size:16px; }
-.sky-button { margin-top:20px; padding:10px 13px; border:0; color:#b8b1cf; background:transparent; cursor:pointer; font-size:10px; }
-.sky-button span { color:var(--gold); margin-right:7px; }
-.new-year-scroll { position:absolute; bottom:29px; display:flex; flex-direction:column; gap:8px; align-items:center; color:#a9a6c0; text-decoration:none; font-size:9px; }
-.new-year-scroll span { color:var(--gold); font-size:18px; }
-.wish-page-section { position:relative; display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:clamp(36px,8vw,115px); width:min(1080px,86vw); min-height:630px; margin:auto; padding:100px 0 128px; border-top:1px solid #fff2ff18; }
-.wish-page-copy h2 { font-size:clamp(43px,5.5vw,68px); }
-.wish-page-copy .new-year-kicker { justify-content:flex-start; }
-.wish-page-copy > p:last-child { max-width:390px; color:#b4b3cc; font-size:13px; line-height:1.9; }
-.wish-form { padding:28px; border:1px solid #d4c1ff35; border-radius:3px 32px 3px 32px; background:linear-gradient(145deg,#fff2ff0d,#d7bdff07); box-shadow:0 24px 90px #04051135; }
-.wish-form label { color:#e7d8ff; font:20px var(--display); }
-.wish-form textarea { display:block; width:100%; min-height:145px; margin-top:14px; padding:15px; resize:vertical; border:1px solid #d4c1ff25; border-radius:2px; color:#fff7e9; background:#0d1023a1; font:13px/1.8 var(--body); }
-.wish-form textarea::placeholder { color:#918ea9; }
-.wish-form-bottom { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
-.wish-form-bottom > span { color:#9d99b7; font:9px "DM Mono",monospace; }
-.wish-form-bottom button { padding:11px 14px; border:0; border-radius:22px; color:#201a32; background:linear-gradient(115deg,#f1dfa9,#d1b2ff); cursor:pointer; font-size:10px; }
-.wish-form-bottom button span { margin-left:9px; }
-.wish-status { min-height:22px; margin:13px 0 0; color:#efdb99; font:17px var(--display); }
-.new-year-home { position:absolute; bottom:62px; left:50%; color:#d8c5fa; font-size:10px; text-decoration:none; transform:translateX(-50%); }
-.new-year-home span { margin-left:9px; color:var(--gold); }
-.new-year-footer { min-height:64px; border-top:1px solid #fff2ff16; color:#9896af; font-size:8px; letter-spacing:.12em; }
-.firework-dot { position:fixed; width:4px; height:4px; border-radius:50%; pointer-events:none; box-shadow:0 0 12px currentColor; animation:firework-rise 2.5s ease-out forwards; }
-@keyframes firework-rise { to { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.2); } }
-@media(max-width:720px) { .new-year-header { min-height:65px; padding:0 5vw; } .new-year-brand { font-size:8px; } .new-year-back { font-size:9px; } .midnight-seal { width:125px; height:125px; font-size:26px; } .new-year-hero { min-height:790px; padding-top:48px; } .new-year-hero h1 { font-size:clamp(52px,12vw,76px); } .new-year-intro { max-width:400px; font-size:12px; } .wish-page-section { display:block; width:86vw; padding:80px 0 140px; } .wish-page-copy h2 { font-size:47px; } .wish-form { margin-top:30px; padding:22px; } .wish-form-bottom { align-items:flex-start; flex-direction:column; } .new-year-home { white-space:nowrap; } .new-year-footer { padding:0 5vw; font-size:7px; } }
-@media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+/* Año Nuevo: un cuento de medianoche. Usa los tokens de shared/storybook.css (data-tale="ano-nuevo"). */
+.ny-page {
+  --ny-sky-top: #100a27;
+  --ny-ground: #160f31;
+  --ny-cream: #fff3d6;
+  --ny-soft: #ded5f2;
+  --near-h: clamp(92px, 15vh, 140px);
+  --far-h: clamp(170px, 34vh, 310px);
+  --mid-h: clamp(130px, 25vh, 230px);
+  min-width: 320px;
+  overflow-x: clip;
+  background-color: var(--ny-ground);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+[hidden] { display: none !important; }
+.ny-page a:focus-visible, .ny-page textarea:focus-visible { outline: 3px dashed var(--tale-glow); outline-offset: 5px; border-radius: 6px; }
 
-.new-year-mascots { position:absolute;right:clamp(18px,8vw,120px);bottom:34px;width:min(190px,18vw);height:300px;object-fit:contain;opacity:.66;filter:drop-shadow(0 12px 25px #07091680);animation:mascot-float 6s ease-in-out infinite;pointer-events:none; }
-@keyframes mascot-float { 50% { transform:translateY(-9px); } }
-@media(max-width:720px){.new-year-mascots{right:7px;bottom:13px;width:78px;height:125px;opacity:.34;}}
-@media(prefers-reduced-motion:reduce){.new-year-mascots{animation:none!important;}}
+/* ---------- Cabecera ---------- */
+.ny-header {
+  position: absolute; z-index: 6; top: 0; right: 0; left: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px clamp(18px, 5vw, 72px);
+}
+.ny-brand { display: inline-flex; align-items: center; gap: .5em; color: var(--ny-cream); font: 600 var(--step-0)/1 var(--font-display); font-variation-settings: var(--display-soft); text-decoration: none; }
+.ny-brand .sb-icon { width: 1.4em; height: 1.4em; color: var(--tale-glow); fill: color-mix(in srgb, var(--tale-glow) 35%, transparent); }
+.ny-date {
+  margin: 0; padding: .3em .9em .25em; color: var(--tale-ink); background: var(--tale-glow);
+  border-radius: 6px 14px 6px 14px; font: 400 var(--step-1)/1 var(--font-hand); transform: rotate(-3deg);
+  box-shadow: 0 3px 0 #0006;
+}
+.ny-back {
+  display: inline-flex; align-items: center; gap: .45em; padding: .55em 1em; color: var(--ny-cream);
+  border: 2px solid color-mix(in srgb, var(--ny-cream) 55%, transparent); border-radius: 999px;
+  font-weight: 700; font-size: var(--step--1); text-decoration: none; transition: background .2s, border-color .2s;
+}
+.ny-back:hover { background: #ffffff14; border-color: var(--ny-cream); }
+
+/* ---------- Escena en capas ---------- */
+.ny-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); align-items: center; gap: 24px;
+  min-height: max(100svh, 760px);
+  padding: clamp(150px, 19vh, 180px) clamp(20px, 6vw, 96px) calc(var(--near-h) + 34px);
+  background: linear-gradient(180deg, var(--ny-sky-top) 0%, #1c1443 38%, #33236a 70%, #5a3a7f 100%);
+}
+.ny-scene { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.ny-layer { position: absolute; left: -3%; right: -3%; will-change: transform; }
+.ny-layer svg, .ny-garland svg { display: block; width: 100%; height: 100%; }
+.ny-layer--sky { top: 0; bottom: 0; transform: translate3d(calc(var(--px, 0) * -8px), calc(var(--py, 0) * -6px + var(--sy, 0) * .32px), 0); }
+.ny-moon {
+  top: clamp(96px, 15vh, 150px); right: 8vw; left: auto; width: clamp(96px, 10vw, 150px); aspect-ratio: 1;
+  transform: translate3d(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -10px + var(--sy, 0) * .28px), 0);
+}
+.ny-moon svg { animation: ny-bob 7s ease-in-out infinite; }
+.ny-layer--far { bottom: calc(var(--near-h) * .72); height: var(--far-h); transform: translate3d(calc(var(--px, 0) * -16px), calc(var(--sy, 0) * .18px), 0); }
+.ny-layer--mid { bottom: calc(var(--near-h) * .5); height: var(--mid-h); transform: translate3d(calc(var(--px, 0) * -26px), calc(var(--sy, 0) * .08px), 0); }
+.ny-layer--near { bottom: 0; height: var(--near-h); transform: translate3d(calc(var(--px, 0) * -38px), 0, 0); }
+.ny-garland { position: absolute; top: 58px; left: 0; right: 0; height: clamp(84px, 9vw, 132px); }
+
+/* Ventanas que se encienden a medianoche, bombillas y estrellas que titilan */
+.ny-late { opacity: 0; transition: opacity .6s ease var(--d, 0s); }
+.is-midnight .ny-late { opacity: 1; }
+.ny-bulb { animation: ny-blink 2.6s ease-in-out var(--d, 0s) infinite; }
+.is-midnight .ny-bulb { animation-duration: .9s; }
+.ny-twinkle { transform-box: fill-box; transform-origin: center; animation: ny-twinkle 3.8s ease-in-out var(--d, 0s) infinite; }
+.ny-twinkle--slow { animation-duration: 6s; }
+
+/* ---------- Texto del héroe ---------- */
+.ny-hero-copy { position: relative; z-index: 2; max-width: 620px; }
+.ny-kicker { color: var(--tale-glow); margin: 0 0 18px; }
+.ny-kicker .sb-icon { width: 1em; height: 1em; }
+.ny-title { margin: 0; color: var(--ny-cream); font-size: clamp(2.6rem, 1.4rem + 3.4vw, 4.7rem); text-shadow: 0 3px 0 #0b062080; }
+.ny-hand-word {
+  display: inline-block; padding: 0 .1em .12em; color: var(--tale-glow);
+  font-size: 1.12em; letter-spacing: 0; transform: rotate(-3deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12'%3E%3Cpath d='M2 8c14-6 22 4 36-1s20-5 34 0 26 3 46-3' fill='none' stroke='%23a98bf0' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") bottom / 100% .26em no-repeat;
+}
+.ny-intro { max-width: 34rem; margin: 22px 0 0; color: var(--ny-soft); font-size: var(--step-0); line-height: 1.7; }
+.ny-actions { display: flex; flex-wrap: wrap; gap: 14px 16px; margin-top: 30px; }
+.ny-hint { display: inline-flex; align-items: center; gap: .35em; margin: 22px 0 0; color: #cbbcf3; font-size: var(--step-1); transform: rotate(-1.5deg); }
+.ny-hint .sb-icon { color: var(--tale-glow); }
+
+/* ---------- Reloj y polaroid ---------- */
+.ny-clock-wrap {
+  position: relative; z-index: 1; align-self: end; justify-self: center;
+  width: clamp(230px, 25vw, 360px);
+  margin-bottom: calc(var(--near-h) * -.5 - 34px);
+}
+.ny-clock { position: relative; z-index: 1; }
+.ny-clock-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ny-clock-num { fill: var(--tale-ink); font: 700 24px var(--font-display); font-variation-settings: var(--display-soft); }
+.ny-clock-script { fill: #8c6fd8; font: 400 17px var(--font-hand); }
+.ny-bell { transform-box: fill-box; transform-origin: 50% 100%; }
+.ny-hammer { transform-box: fill-box; transform-origin: 50% 100%; }
+.ny-clock-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.ny-clock.is-ringing .ny-bell--left { animation: ny-ring-left .11s ease-in-out 10 alternate; }
+.ny-clock.is-ringing .ny-bell--right { animation: ny-ring-right .11s ease-in-out 10 alternate; }
+.ny-clock.is-ringing .ny-hammer { animation: ny-hammer .055s linear 20 alternate; }
+.ny-clock.is-ringing .ny-clock-body { animation: ny-hop .22s ease-in-out 5 alternate; }
+.ny-polaroid {
+  --tilt: -8deg;
+  position: absolute; z-index: 0; bottom: 18%; left: -46%; width: 52%;
+  padding: 9px 9px 38px;
+}
+.ny-polaroid figcaption { bottom: 9px; font-size: 1.15rem; }
+.ny-clock-tag {
+  position: absolute; z-index: 2; top: 8%; right: -10%;
+  margin: 0; padding: .35em .8em .3em 1.3em; color: var(--tale-ink); background: var(--tale-paper);
+  border-radius: 4px 12px 12px 4px; font-size: var(--step-1); transform: rotate(8deg);
+  box-shadow: 3px 4px 0 #0b0620;
+}
+.ny-clock-tag::before { position: absolute; top: 50%; left: .45em; width: 8px; height: 8px; content: ""; border-radius: 50%; background: #33236a; transform: translateY(-50%); }
+.is-midnight .ny-clock-tag { background: var(--tale-glow); }
+
+/* ---------- Sección del deseo ---------- */
+.ny-wish {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(36px, 7vw, 110px);
+  padding: clamp(80px, 12vh, 130px) max(7vw, calc((100% - 1120px) / 2)) 150px;
+  background: linear-gradient(180deg, var(--ny-ground) 0%, var(--tale-night) 60%, #120c29 100%);
+}
+.ny-wish-sky { position: absolute; z-index: -1; inset: 0; opacity: .8; }
+.ny-wish-sky svg { display: block; width: 100%; height: 100%; }
+.ny-wish-copy { position: relative; }
+.ny-window {
+  position: relative; width: 132px; height: 170px; margin: 0 0 28px; overflow: hidden;
+  border: 8px solid var(--tale-paper); border-radius: 999px 999px 14px 14px;
+  background: #23305a; box-shadow: 6px 7px 0 #0b0620; transform: rotate(-3deg);
+}
+.ny-window img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 88%; }
+.ny-window::after {
+  position: absolute; inset: 0; content: "";
+  background: linear-gradient(var(--tale-paper), var(--tale-paper)) 50% 0 / 5px 26% no-repeat, linear-gradient(var(--tale-paper), var(--tale-paper)) 0 26% / 100% 5px no-repeat;
+  opacity: .9;
+}
+.ny-title--small { font-size: var(--step-3); }
+.ny-wish-text { max-width: 30rem; margin: 20px 0 0; color: var(--ny-soft); line-height: 1.7; }
+
+.ny-wish-card { position: relative; z-index: 2; transform: rotate(1deg); }
+.ny-wish-label { display: block; font: 600 var(--step-2)/1 var(--font-display); font-variation-settings: var(--display-soft); }
+.ny-wish-card textarea {
+  display: block; width: 100%; min-height: 150px; margin-top: 16px; padding: 4px 6px; resize: vertical;
+  color: var(--tale-ink); border: 0; border-radius: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 35px, #c9bbe6 35px 37px);
+  font: 400 1.6rem/37px var(--font-hand);
+}
+.ny-wish-card textarea::placeholder { color: #8f86a8; }
+.ny-wish-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.ny-wish-bottom > span { color: var(--tale-ink-soft); font-weight: 700; font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+.ny-wish-status { min-height: 1.4em; margin: 16px 0 0; color: #5b3fae; font-size: var(--step-1); overflow-wrap: anywhere; }
+
+.ny-lanterns { position: absolute; z-index: 3; inset: 0; pointer-events: none; }
+.ny-lantern { position: absolute; display: flex; width: 200px; flex-direction: column; align-items: center; will-change: transform, opacity; }
+.ny-lantern svg { width: 96px; height: auto; overflow: visible; }
+.ny-lantern .ny-flame { transform-box: fill-box; transform-origin: 50% 0; animation: ny-flicker .5s ease-in-out infinite alternate; }
+.ny-lantern-tag {
+  position: relative; max-width: 200px; margin: 10px 0 0; padding: .35em .75em;
+  color: var(--tale-ink); background: var(--tale-paper); border-radius: 4px;
+  font: 400 1.2rem/1.2 var(--font-hand); text-align: center; overflow-wrap: anywhere;
+  box-shadow: 3px 4px 0 #0b062099; transform: rotate(-3deg);
+}
+.ny-lantern-tag::before { position: absolute; bottom: 100%; left: 50%; width: 2px; height: 14px; content: ""; background: #e8dcff99; }
+.ny-lantern-tag span { opacity: 0; animation: ny-write .22s ease-out forwards; }
+
+.ny-home {
+  position: absolute; bottom: 56px; left: 50%; display: inline-flex; align-items: center; gap: .4em;
+  color: var(--ny-cream); font-weight: 700; text-decoration: none; transform: translateX(-50%);
+  border-bottom: 2px dashed color-mix(in srgb, var(--tale-glow) 70%, transparent); padding-bottom: 3px;
+}
+.ny-home .sb-icon { color: var(--tale-glow); }
+
+.ny-footer {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;
+  padding: 22px clamp(18px, 5vw, 72px); color: #d6ccef; background: #0e0922;
+  font: 600 var(--step--1)/1.3 var(--font-display);
+}
+.ny-footer .sb-hand { color: var(--tale-glow); font-size: var(--step-1); }
+
+/* ---------- Capa de fuegos artificiales ---------- */
+.ny-fx { position: fixed; z-index: 20; inset: 0; overflow: hidden; pointer-events: none; }
+.ny-burst, .ny-rocket, .ny-spark { position: absolute; overflow: visible; will-change: transform, opacity; }
+
+/* ---------- Animaciones ---------- */
+@keyframes ny-bob { 50% { transform: translateY(-7px) rotate(-2deg); } }
+@keyframes ny-blink { 50% { opacity: .45; } }
+@keyframes ny-twinkle { 50% { opacity: .35; transform: scale(.72); } }
+@keyframes ny-ring-left { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes ny-ring-right { from { transform: rotate(9deg); } to { transform: rotate(-9deg); } }
+@keyframes ny-hammer { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+@keyframes ny-hop { from { transform: translateY(0) rotate(0); } to { transform: translateY(-6px) rotate(-1.5deg); } }
+@keyframes ny-flicker { to { transform: scale(.85, 1.15); } }
+@keyframes ny-write { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: none; } }
+
+/* ---------- Móvil ---------- */
+@media (max-width: 760px) {
+  .ny-page { --near-h: 96px; --far-h: 210px; --mid-h: 150px; }
+  .ny-header { padding: 14px 16px; }
+  .ny-brand span { display: none; }
+  .ny-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ny-back { padding: .55em; }
+  .ny-back .sb-icon { width: 1.3em; height: 1.3em; }
+  .ny-hero { grid-template-columns: 1fr; gap: 10px; min-height: 0; padding: 212px 22px calc(var(--near-h) + 30px); }
+  .ny-garland { top: 62px; height: 78px; }
+  .ny-moon { top: 140px; right: 5vw; width: 70px; }
+  .ny-title { font-size: clamp(2.5rem, 10.5vw, 3.2rem); }
+  .ny-actions .sb-button { flex: 1 1 100%; }
+  .ny-clock-wrap { justify-self: end; width: 196px; margin: 24px 6px calc(var(--near-h) * -.5 - 30px) 0; }
+  .ny-polaroid { left: -80%; bottom: 14%; width: 66%; }
+  .ny-clock-tag { top: -4%; right: auto; left: 18%; font-size: 1.1rem; white-space: nowrap; }
+  .ny-wish { grid-template-columns: 1fr; padding: 70px 22px 140px; }
+  .ny-window { position: absolute; top: -6px; right: 0; width: 92px; height: 120px; border-width: 6px; }
+  .ny-title--small { padding-right: 96px; font-size: clamp(2.1rem, 9vw, 2.7rem); }
+  .ny-wish-bottom .sb-button { flex: 1 1 100%; }
+  .ny-home { white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .ny-page *, .ny-page *::before, .ny-page *::after { animation: none !important; transition-duration: .01ms !important; }
+  .ny-layer { transform: none !important; }
+  .ny-lantern-tag span { opacity: 1; }
+}
+
+/* Halo del color del cielo: separa el texto de las estrellas del fondo. */
+.ny-hero-copy { text-shadow: 0 0 2px var(--tale-night), 0 0 16px var(--tale-night), 0 0 32px color-mix(in srgb, var(--tale-night) 70%, transparent); }
+.ny-hero-copy .sb-button { text-shadow: none; }

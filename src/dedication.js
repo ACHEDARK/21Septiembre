@@ -18,7 +18,8 @@ export const secretDedication = [
   {
     text: "y el mío por ti siempre tendrá\nun lugar entre las estrellas.",
     seconds: 12,
-    caption: "🌌💛",
+    // Adorno dibujado (iconos del sistema) en lugar de emojis.
+    icons: ["moon", "heart"],
   },
   { text: "Mi pinguinita.", seconds: 10 },
   {

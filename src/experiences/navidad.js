@@ -1,6 +1,12 @@
 import { christmasConfig as content } from "../christmas-config.js";
 import { createChristmasWorld } from "../christmas-world.js";
+import {
+  asImage, twinkleStars, closingSceneSVG, confettiShapes, cottageSVG, farHillsSVG, foregroundSVG, garlandSVG,
+  giftGroundSVG, hollySVG, midHillsSVG, postmarkSVG, skySVG, sparklePath, waxSealSVG,
+} from "../christmas-art.js";
 import { celebrations, getDateStatus, isDeveloperPreview } from "../special-dates.js";
+import { icon, mountIcons, setIcon } from "../shared/icons.js";
+import { mountAsciiWindow } from "../christmas-ascii.js";
 
 const christmas = celebrations.find((item) => item.id === "navidad");
 if (!christmas || (!getDateStatus(christmas).unlocked && !isDeveloperPreview())) {
@@ -10,26 +16,148 @@ if (!christmas || (!getDateStatus(christmas).unlocked && !isDeveloperPreview()))
   startChristmas();
 }
 
+function paintIllustrations() {
+  const slot = (selector, markup) => {
+    const element = document.querySelector(selector);
+    if (element) element.innerHTML = markup;
+  };
+  slot('[data-depth="sky"]', asImage(skySVG(), "xmas-layer xmas-sky") + `<div class="xmas-twinkles">${twinkleStars()}</div>`);
+  slot('[data-depth="far"]', asImage(farHillsSVG(), "xmas-layer"));
+  slot('[data-depth="mid"]', asImage(midHillsSVG(), "xmas-layer"));
+  slot('[data-depth="cottage"]', asImage(cottageSVG(), "xmas-cottage"));
+  slot('[data-depth="front"]', asImage(foregroundSVG(), "xmas-layer"));
+  slot('[data-art="garland"]', asImage(garlandSVG(), "xmas-garland-img"));
+  slot('[data-art="gift-ground"]', asImage(giftGroundSVG(), "xmas-fill"));
+  slot('[data-art="holly"]', hollySVG());
+  slot('[data-art="postmark"]', postmarkSVG());
+  slot('[data-art="seal"]', waxSealSVG());
+  slot('[data-art="closing-scene"]', asImage(closingSceneSVG(), "xmas-fill"));
+}
+
+// Parallax suave del paisaje: el puntero y el scroll mueven cada capa a su ritmo.
+function createParallax(reducedMotion) {
+  const backdrop = document.querySelector("#xmas-backdrop");
+  if (!backdrop || reducedMotion) return;
+  let targetX = 0, targetY = 0, x = 0, y = 0, frame = 0;
+  const step = () => {
+    x += (targetX - x) * .08;
+    y += (targetY - y) * .08;
+    backdrop.style.setProperty("--px", x.toFixed(3));
+    backdrop.style.setProperty("--py", y.toFixed(3));
+    frame = Math.abs(targetX - x) + Math.abs(targetY - y) > .002 ? requestAnimationFrame(step) : 0;
+  };
+  const kick = () => { if (!frame) frame = requestAnimationFrame(step); };
+  window.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse") return;
+    targetX = event.clientX / window.innerWidth - .5;
+    targetY = event.clientY / window.innerHeight - .5;
+    kick();
+  }, { passive: true });
+  window.addEventListener("scroll", () => {
+    backdrop.style.setProperty("--scroll", Math.min(1, window.scrollY / Math.max(1, window.innerHeight)).toFixed(3));
+  }, { passive: true });
+}
+
+// Confeti de papel recortado y estrellas dibujadas que sale de un punto.
+function createConfetti(layer, reducedMotion) {
+  const colors = ["#c2363f", "#f1c065", "#2c6a4f", "#f8f0e2", "#6fa8d6", "#e98fb0"];
+  return (x, y, amount = 28) => {
+    if (reducedMotion || !layer) return;
+    for (let index = 0; index < amount; index += 1) {
+      const piece = document.createElement("span");
+      piece.className = "confetti-piece";
+      const shape = confettiShapes[index % confettiShapes.length];
+      piece.innerHTML = shape(colors[(index * 7) % colors.length]);
+      const size = 10 + Math.random() * 12;
+      piece.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
+      layer.append(piece);
+      const angle = -Math.PI / 2 + (Math.random() - .5) * 2.2;
+      const distance = 90 + Math.random() * 170;
+      const dx = Math.cos(angle) * distance;
+      const dy = Math.sin(angle) * distance;
+      const spin = (Math.random() - .5) * 720;
+      const animation = piece.animate([
+        { transform: "translate(-50%,-50%) scale(.3) rotate(0deg)", opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1) rotate(${spin * .5}deg)`, opacity: 1, offset: .35 },
+        { transform: `translate(calc(-50% + ${dx * 1.25}px), calc(-50% + ${dy + 240}px)) scale(.9) rotate(${spin}deg)`, opacity: 0 },
+      ], { duration: 1500 + Math.random() * 900, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" });
+      animation.onfinish = () => piece.remove();
+    }
+  };
+}
+
+// Escribe el deseo a mano: cada letra se revela con una máscara que avanza
+// y una estrella dibujada va delante, como si llevara el deseo.
+function createWishWriter(stage, liveText, reducedMotion) {
+  let timer = 0;
+  let current = null;
+  const pen = document.createElement("span");
+  pen.className = "wish-pen";
+  pen.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${sparklePath(20, 20, 18, 4, .22)}"/></svg>`;
+  return {
+    write(message) {
+      window.clearTimeout(timer);
+      liveText.textContent = message;
+      if (current) {
+        const previous = current;
+        previous.classList.add("is-leaving");
+        window.setTimeout(() => previous.remove(), reducedMotion ? 0 : 900);
+      }
+      const line = document.createElement("p");
+      line.className = "wish-line sb-hand";
+      const letters = [];
+      message.split(" ").forEach((word, wordIndex, words) => {
+        const wordSpan = document.createElement("span");
+        wordSpan.className = "wish-word";
+        for (const char of word) {
+          const letter = document.createElement("span");
+          letter.className = "wish-letter";
+          letter.textContent = char;
+          wordSpan.append(letter);
+          letters.push(letter);
+        }
+        line.append(wordSpan);
+        if (wordIndex < words.length - 1) line.append(document.createTextNode(" "));
+      });
+      stage.append(line);
+      current = line;
+      if (reducedMotion) {
+        letters.forEach((letter) => letter.classList.add("is-written"));
+        return;
+      }
+      line.append(pen);
+      let index = 0;
+      const writeNext = () => {
+        const letter = letters[index];
+        if (!letter) {
+          pen.classList.add("is-done");
+          return;
+        }
+        letter.classList.add("is-written");
+        pen.classList.remove("is-done");
+        pen.style.transform = `translate(${letter.offsetLeft + letter.offsetWidth}px, ${letter.offsetTop}px)`;
+        index += 1;
+        const pause = /[,.;:]/.test(letter.textContent) ? 220 : 58 + Math.random() * 40;
+        timer = window.setTimeout(writeNext, pause);
+      };
+      timer = window.setTimeout(writeNext, 380);
+    },
+  };
+}
+
 function startChristmas() {
   const $ = (selector) => document.querySelector(selector);
   const intro = $("#invitation");
   const experience = $("#experience");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const wishWriter = createWishWriter($("#winter-moment"), $("#wish-feedback"), reducedMotion);
-  createCandyCursor(reducedMotion);
-  const world = createChristmasWorld(
-    $("#christmas-world-canvas"),
-    [...Object.values(content.worldScenes), ...content.memories.map((memory) => memory.image), ...content.gifts.map((gift) => gift.image)],
-    reducedMotion,
-    [content.worldScenes.gifts, ...content.gifts.map((gift) => gift.image)],
-  );
-
-  const sceneObserver = new IntersectionObserver((entries) => {
-    const visible = entries.filter((entry) => entry.isIntersecting)
-      .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (visible) world?.setScene(visible.target.dataset.worldScene);
-  }, { threshold: [0.25, 0.5, 0.75] });
-  document.querySelectorAll("[data-world-scene]").forEach((section) => sceneObserver.observe(section));
+  paintIllustrations();
+  mountIcons(document);
+  createParallax(reducedMotion);
+  mountAsciiWindow($(".hero-window-frame"), { reducedMotion });
+  const confetti = createConfetti($("#confetti-layer"), reducedMotion);
+  const wishWriter = createWishWriter($("#wish-writing"), $("#wish-feedback"), reducedMotion);
+  const world = createChristmasWorld($("#christmas-world-canvas"), { reducedMotion });
+  if (!world) document.body.classList.add("no-webgl");
 
   $("#opening-greeting").textContent = content.openingGreeting;
   $("#greeting-name").textContent = content.recipientName.trim()
@@ -44,50 +172,57 @@ function startChristmas() {
   $("#closing-signature").textContent = content.senderName;
   $("#gift-progress").textContent = `Hay ${content.gifts.length} regalos esperando.`;
 
+  // ---------- Postales ----------
   const gallery = $("#memory-gallery");
   const photoDialog = $("#photo-dialog");
   const largePhoto = $("#photo-large");
+  const tilts = [-3.5, 2.5, -1.5];
   content.memories.forEach((memory, index) => {
+    const item = document.createElement("div");
+    item.className = "memory-item";
     const frame = document.createElement("figure");
-    frame.className = "memory-frame";
+    frame.className = "sb-polaroid sb-tape memory-frame";
+    frame.style.setProperty("--tilt", `${tilts[index % tilts.length]}deg`);
     const image = document.createElement("img");
-    image.className = "memory-photo";
     image.src = memory.image;
     image.alt = memory.alt;
     image.loading = "lazy";
+    const caption = document.createElement("figcaption");
+    caption.textContent = memory.caption;
     const open = document.createElement("button");
     open.className = "memory-open";
     open.type = "button";
     open.setAttribute("aria-label", `Ampliar postal ${index + 1}: ${memory.caption}`);
+    open.innerHTML = icon("eye");
     open.addEventListener("click", () => {
-      world?.setScene(memory.image, index);
       largePhoto.src = memory.image;
       largePhoto.alt = memory.alt;
       $("#photo-caption").textContent = memory.caption;
       photoDialog.showModal();
     });
-    const caption = document.createElement("figcaption");
-    caption.className = "memory-caption";
-    caption.append(document.createTextNode(memory.caption));
-    const note = document.createElement("small");
+    frame.append(image, caption, open);
+    const note = document.createElement("p");
+    note.className = "memory-note";
     note.textContent = memory.note;
-    caption.append(note);
-    frame.append(image, open, caption);
-    gallery.append(frame);
+    item.append(frame, note);
+    gallery.append(item);
   });
   photoDialog.addEventListener("click", (event) => {
     if (event.target === photoDialog) photoDialog.close();
   });
 
+  // ---------- Regalos ----------
   const revealDialog = $("#reveal-dialog");
-  const revealGift = (gift, index = null, source = null) => {
+  const revealGift = (gift, origin) => {
     $("#reveal-title").textContent = gift.title;
     $("#reveal-message").textContent = gift.message;
     $("#reveal-signoff").textContent = "Con mucho cariño.";
-    const origin = index === null ? null : world?.giftScreenPosition(index);
-    const bounds = source?.getBoundingClientRect();
-    const x = origin?.x ?? (bounds ? bounds.left + bounds.width / 2 - window.innerWidth / 2 : 0);
-    const y = origin?.y ?? (bounds ? bounds.top + bounds.height / 2 - window.innerHeight / 2 : 0);
+    const image = $("#reveal-image");
+    image.src = gift.image;
+    image.alt = gift.alt || "";
+    $("#reveal-caption").textContent = gift.caption || gift.title;
+    const x = origin ? origin.x - window.innerWidth / 2 : 0;
+    const y = origin ? origin.y - window.innerHeight / 2 : 0;
     revealDialog.style.setProperty("--gift-origin-x", `${x}px`);
     revealDialog.style.setProperty("--gift-origin-y", `${y}px`);
     revealDialog.showModal();
@@ -96,31 +231,43 @@ function startChristmas() {
     if (event.target === revealDialog) revealDialog.close();
   });
 
+  const centerOf = (element) => {
+    const bounds = element.getBoundingClientRect();
+    return { x: bounds.left + bounds.width / 2, y: bounds.top + Math.min(bounds.height / 2, 70) };
+  };
   let openedGifts = 0;
   let giftRevealTimer = 0;
   const giftTable = $("#gift-table");
+  const giftMeter = $("#gift-meter");
   const giftAnchors = [];
+  const meterMarks = content.gifts.map(() => {
+    const mark = document.createElement("span");
+    mark.className = "gift-meter-mark";
+    mark.innerHTML = icon("gift");
+    giftMeter.append(mark);
+    return mark;
+  });
   content.gifts.forEach((gift, index) => {
     const button = document.createElement("button");
     button.className = "world-choice";
     button.type = "button";
     button.setAttribute("aria-label", `Abrir regalo: ${gift.title}`);
     button.setAttribute("aria-pressed", "false");
-    const title = document.createElement("span");
-    title.className = "gift-name";
-    title.textContent = gift.title;
-    const hint = document.createElement("span");
-    hint.className = "gift-hint";
-    hint.textContent = gift.hint;
-    button.append(title, hint);
+    button.style.setProperty("--tag-tilt", `${[-3, 2, -1.5][index % 3]}deg`);
+    button.innerHTML = `<span class="gift-fallback" aria-hidden="true">${icon("gift")}</span>
+      <span class="gift-tag"><span class="gift-name"></span><span class="gift-hint"></span></span>`;
+    button.querySelector(".gift-name").textContent = gift.title;
+    button.querySelector(".gift-hint").textContent = gift.hint;
     button.addEventListener("click", () => {
       giftTable.querySelectorAll(".world-choice").forEach((choice) => choice.classList.remove("is-selected"));
       button.classList.add("is-selected");
-      world?.setScene(gift.image, index + 1);
       world?.selectGift(index);
+      const origin = world?.giftScreenPosition(index) ?? centerOf(button);
+      window.setTimeout(() => confetti(origin.x, origin.y), reducedMotion ? 0 : 260);
       if (!button.classList.contains("is-opened")) {
         button.classList.add("is-opened");
         button.setAttribute("aria-pressed", "true");
+        meterMarks[index].classList.add("is-on");
         openedGifts += 1;
         $("#gift-progress").textContent = `Has abierto ${openedGifts} de ${content.gifts.length} regalos.`;
       }
@@ -129,32 +276,42 @@ function startChristmas() {
         $("#hidden-gift").hidden = false;
       }
       window.clearTimeout(giftRevealTimer);
-      giftRevealTimer = window.setTimeout(() => revealGift(gift, index, button), reducedMotion ? 0 : 1550);
+      giftRevealTimer = window.setTimeout(() => revealGift(gift, origin), reducedMotion ? 0 : 1300);
     });
     giftTable.append(button);
     giftAnchors.push(button);
   });
   world?.setGiftAnchors($("#regalos"), giftAnchors);
-  $("#hidden-gift").addEventListener("click", (event) => revealGift(content.hiddenGift, null, event.currentTarget));
+  $("#hidden-gift").addEventListener("click", (event) => {
+    const origin = centerOf(event.currentTarget);
+    confetti(origin.x, origin.y, 36);
+    window.setTimeout(() => revealGift(content.hiddenGift, origin), reducedMotion ? 0 : 500);
+  });
 
+  // ---------- Carta ----------
   const letterButton = $("#open-letter");
+  const envelope = $("#letter-envelope");
   const openLetter = () => {
     const paper = $("#letter-paper");
     if (!paper.hidden) return;
     paper.hidden = false;
-    world?.setScene(content.worldScenes.letter);
-    $("#letter-envelope").classList.add("is-open");
+    envelope.classList.add("is-opening");
     letterButton.setAttribute("aria-expanded", "true");
-    letterButton.textContent = "El sobre está abierto";
-    letterButton.disabled = true;
     letterButton.hidden = true;
+    window.setTimeout(() => envelope.classList.add("is-open"), reducedMotion ? 0 : 650);
+    window.setTimeout(() => {
+      envelope.classList.add("is-read");
+      paper.setAttribute("tabindex", "-1");
+      paper.focus({ preventScroll: true });
+    }, reducedMotion ? 0 : 1500);
   };
   letterButton.addEventListener("click", openLetter);
   $("#reopen-letter").addEventListener("click", () => {
-    $("#carta").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("#carta").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     openLetter();
   });
 
+  // ---------- Cuenta atrás y deseos ----------
   const dateStatus = getDateStatus({
     month: content.specialDate.month,
     day: content.specialDate.day,
@@ -177,22 +334,30 @@ function startChristmas() {
   }
 
   let wishIndex = -1;
-  $("#wish-button").addEventListener("click", () => {
+  $("#wish-button").addEventListener("click", (event) => {
     wishIndex = (wishIndex + 1) % content.wishes.length;
     wishWriter.write(content.wishes[wishIndex]);
-    world?.setScene(content.worldScenes.winter, wishIndex + 1);
+    $("#wish-writing").scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+    const star = $(".wish-bear img")?.getBoundingClientRect();
+    if (star) confetti(star.left + star.width / 2, star.top + star.height * .7, 10);
+    event.currentTarget.lastChild.textContent = " Dejar otro deseo";
   });
 
+  // ---------- Nieve y música ----------
+  const setToggleLabel = (button, name, text) => {
+    setIcon(button, name);
+    button.querySelector("span").textContent = text;
+  };
   const snowToggle = $("#snow-toggle");
   if (!reducedMotion) {
     snowToggle.addEventListener("click", () => {
       const paused = snowToggle.getAttribute("aria-pressed") !== "true";
       world?.setSnowPaused(paused);
       snowToggle.setAttribute("aria-pressed", String(paused));
-      snowToggle.textContent = paused ? "Reanudar nieve" : "Pausar nieve";
+      setToggleLabel(snowToggle, paused ? "play" : "snowflake", paused ? "Reanudar nieve" : "Pausar nieve");
     });
   } else {
-    snowToggle.textContent = "Nieve desactivada";
+    setToggleLabel(snowToggle, "snowflake", "Nieve quieta");
     snowToggle.disabled = true;
     world?.setSnowPaused(true);
   }
@@ -208,33 +373,36 @@ function startChristmas() {
       if (audio.paused) {
         try {
           await audio.play();
-          audioToggle.textContent = "Pausar música";
+          setToggleLabel(audioToggle, "pause", "Pausar música");
           audioToggle.setAttribute("aria-pressed", "true");
         } catch {
-          audioToggle.textContent = "No se pudo reproducir";
+          setToggleLabel(audioToggle, "music-off", "No se pudo reproducir");
           audioToggle.disabled = true;
         }
       } else {
         audio.pause();
-        audioToggle.textContent = "Escuchar música";
+        setToggleLabel(audioToggle, "music-on", "Escuchar música");
         audioToggle.setAttribute("aria-pressed", "false");
       }
     });
     muteToggle.addEventListener("click", () => {
       audio.muted = !audio.muted;
-      muteToggle.textContent = audio.muted ? "Activar sonido" : "Silenciar";
+      setToggleLabel(muteToggle, audio.muted ? "music-off" : "bell", audio.muted ? "Activar sonido" : "Silenciar");
       muteToggle.setAttribute("aria-pressed", String(audio.muted));
     });
     audio.addEventListener("error", () => {
-      audioToggle.textContent = "Música no disponible";
+      setToggleLabel(audioToggle, "music-off", "Música no disponible");
       audioToggle.disabled = true;
     });
   }
 
+  // ---------- Apertura: ceremonia del árbol ----------
   $("#open-experience").addEventListener("click", async (event) => {
     const button = event.currentTarget;
     if (button.disabled) return;
     button.disabled = true;
+    const openOrigin = centerOf(button);
+    confetti(openOrigin.x, openOrigin.y, 22);
     const ceremony = $("#christmas-ceremony");
     const worldElement = $("#christmas-world");
     ceremony.hidden = false;
@@ -249,14 +417,13 @@ function startChristmas() {
         $("#ceremony-copy").classList.add("is-shown");
       }
       if (state === "GIFT_SECTION") {
-        world?.setScene(content.worldScenes.gifts);
         experience.hidden = false;
         requestAnimationFrame(() => experience.classList.add("is-visible"));
       }
     };
     await (world?.playGreeting(onCeremonyState) ?? new Promise((resolve) => {
-      window.setTimeout(() => { onCeremonyState("MESSAGE_REVEAL"); }, reducedMotion ? 900 : 7000);
-      window.setTimeout(() => { onCeremonyState("GIFT_SECTION"); resolve(); }, reducedMotion ? 1600 : 9000);
+      window.setTimeout(() => { onCeremonyState("MESSAGE_REVEAL"); }, reducedMotion ? 600 : 2200);
+      window.setTimeout(() => { onCeremonyState("GIFT_SECTION"); resolve(); }, reducedMotion ? 1400 : 5200);
     }));
 
     world?.endGreeting();
@@ -265,10 +432,9 @@ function startChristmas() {
     ceremony.classList.add("is-leaving");
     intro.classList.add("is-leaving");
     document.body.classList.add("is-entered");
-    world?.setScene(content.worldScenes.gifts);
     requestAnimationFrame(() => {
       experience.classList.add("is-visible");
-      $("#regalos").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      $("#regalos").scrollIntoView({ behavior: "auto", block: "start" });
     });
     window.setTimeout(() => {
       intro.hidden = true;
@@ -276,230 +442,9 @@ function startChristmas() {
       ceremony.setAttribute("aria-hidden", "true");
       ceremony.classList.remove("is-active", "is-leaving", "has-message");
       intro.classList.remove("is-ceremony");
-      $("#gift-title").setAttribute("tabindex", "-1");
-      $("#gift-title").focus({ preventScroll: true });
+      const title = $("#gift-title");
+      title.setAttribute("tabindex", "-1");
+      title.focus({ preventScroll: true });
     }, reducedMotion ? 0 : 760);
-  });
-}
-
-function createWishWriter(section, liveText, reducedMotion) {
-  const canvas = document.createElement("canvas");
-  canvas.className = "wish-sky-canvas";
-  canvas.setAttribute("aria-hidden", "true");
-  section.prepend(canvas);
-  const ctx = canvas.getContext("2d", { alpha: true });
-  const points = [];
-  let frame = 0;
-  let started = 0;
-  let stopped = true;
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  let textLines = [];
-  let textLeft = 0;
-  let textTop = 0;
-  let textFont = "";
-  let textLineHeight = 0;
-
-  const resize = () => {
-    const bounds = section.getBoundingClientRect();
-    width = bounds.width;
-    height = bounds.height;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.max(1, Math.round(width * dpr));
-    canvas.height = Math.max(1, Math.round(height * dpr));
-  };
-  const observer = new ResizeObserver(resize);
-  observer.observe(section);
-  resize();
-
-  const draw = (time) => {
-    frame = 0;
-    if (stopped) return;
-    const elapsed = time - started;
-    const progress = reducedMotion ? 1 : Math.min(1, elapsed / 1900);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    const twinkle = (time) => .82 + Math.sin(time / 380) * .15;
-    for (const point of points) {
-      const delay = point.delay;
-      const local = reducedMotion ? 1 : Math.max(0, Math.min(1, (progress - delay) / (1 - delay * .65)));
-      const p = 1 - Math.pow(1 - local, 3);
-      const x = point.fromX + (point.x - point.fromX) * p;
-      const y = point.fromY + (point.y - point.fromY) * p;
-      const alpha = (local > 0 ? .86 : 0) * twinkle(time + point.phase);
-      if (alpha <= 0) continue;
-      ctx.globalAlpha = alpha;
-      ctx.globalAlpha *= .62;
-      ctx.shadowBlur = point.r * 1.45;
-      ctx.shadowColor = "#f7d88e";
-      ctx.fillStyle = point.r > 1.1 ? "#fff5cf" : "#f6cf79";
-      ctx.beginPath();
-      ctx.arc(x, y, point.r * (.72 + .28 * twinkle(time + point.phase)), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    if (progress > .72) {
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.globalAlpha = Math.min(1, (progress - .72) / .28);
-      ctx.font = textFont;
-      ctx.textBaseline = "top";
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#fff0c6";
-      ctx.shadowColor = "#f6d987";
-      ctx.shadowBlur = 2;
-      textLines.forEach((line, index) => ctx.fillText(line, textLeft, textTop + index * textLineHeight));
-      ctx.restore();
-    }
-    if (progress < 1) frame = requestAnimationFrame(draw);
-    else stopped = true;
-  };
-
-  return {
-    write(message) {
-      liveText.textContent = message;
-      resize();
-      points.length = 0;
-      const bounds = section.getBoundingClientRect();
-      const textBounds = liveText.getBoundingClientRect();
-      const left = textBounds.left - bounds.left;
-      const top = textBounds.top - bounds.top;
-      const maxWidth = Math.min(textBounds.width || 570, width - left - 20);
-      const fontSize = Math.min(22, Math.max(18, parseFloat(getComputedStyle(liveText).fontSize) || 18));
-      const lineHeight = fontSize * 1.55;
-      const measure = document.createElement("canvas").getContext("2d");
-      const fontFamily = getComputedStyle(liveText).fontFamily;
-      const font = `italic ${fontSize}px ${fontFamily}`;
-      measure.font = font;
-      const lines = [];
-      let line = "";
-      for (const word of message.split(/\s+/)) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && measure.measureText(next).width > maxWidth) {
-          lines.push(line);
-          line = word;
-        } else line = next;
-      }
-      if (line) lines.push(line);
-      const raster = document.createElement("canvas");
-      raster.width = canvas.width;
-      raster.height = canvas.height;
-      const rasterCtx = raster.getContext("2d", { willReadFrequently: true });
-      rasterCtx.scale(dpr, dpr);
-      rasterCtx.fillStyle = "#fff";
-      rasterCtx.textAlign = "left";
-      rasterCtx.textBaseline = "top";
-      rasterCtx.font = font;
-      textLines = lines;
-      textLeft = left;
-      textTop = top + (lineHeight - fontSize) / 2;
-      textLineHeight = lineHeight;
-      textFont = font;
-      lines.forEach((text, index) => rasterCtx.fillText(text, textLeft, textTop + index * lineHeight));
-      const pixels = rasterCtx.getImageData(0, 0, raster.width, raster.height).data;
-      const stride = Math.max(1, Math.round(1.35 * dpr));
-      for (let py = 0; py < raster.height; py += stride) {
-        for (let px = 0; px < raster.width; px += stride) {
-          if (pixels[(py * raster.width + px) * 4 + 3] > 90 && Math.random() > .09) {
-            const x = px / dpr;
-            const y = py / dpr;
-            points.push({ x, y, fromX: x + (Math.random() - .5) * 36, fromY: y + 24 + Math.random() * 42,
-              delay: reducedMotion ? 0 : Math.min(.68, (x - left) / Math.max(maxWidth, 1) * .6),
-              r: 1.55 + Math.random() * .75, phase: Math.random() * 2000 });
-          }
-        }
-      }
-      stopped = false;
-      started = performance.now();
-      if (frame) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(draw);
-    },
-  };
-}
-
-function createCandyCursor(reducedMotion) {
-  if (reducedMotion || !matchMedia("(pointer: fine)").matches) return;
-  const canvas = document.createElement("canvas");
-  canvas.className = "candy-cursor";
-  canvas.setAttribute("aria-hidden", "true");
-  document.body.append(canvas);
-  const ctx = canvas.getContext("2d");
-  const candies = [];
-  const colors = ["#f3d589", "#d87578", "#a8c9bd", "#efe7d5"];
-  let frame = 0, last = null, lastFrame = 0;
-  let dpr = 1;
-  const resize = () => {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(innerWidth * dpr);
-    canvas.height = Math.round(innerHeight * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  resize();
-  window.addEventListener("resize", resize, { passive: true });
-  const animate = (timestamp) => {
-    frame = 0;
-    const delta = Math.min((timestamp - (lastFrame || timestamp)) / 16.67, 2);
-    lastFrame = timestamp;
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
-    for (let index = candies.length - 1; index >= 0; index--) {
-      const candy = candies[index];
-      const age = (timestamp - candy.born) / candy.life;
-      if (age >= 1) { candies.splice(index, 1); continue; }
-      candy.x += candy.vx * delta;
-      candy.y += candy.vy * delta;
-      candy.vx *= .992;
-      candy.vy *= .992;
-      candy.angle += candy.spin * delta;
-      ctx.save();
-      ctx.translate(candy.x, candy.y);
-      ctx.rotate(candy.angle);
-      ctx.globalAlpha = Math.pow(1 - age, 1.55) * .48;
-      ctx.shadowColor = candy.color;
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = candy.color;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, candy.size, candy.size * .58, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-candy.size * .72, 0); ctx.lineTo(-candy.size * 1.25, -candy.size * .45); ctx.lineTo(-candy.size * 1.2, candy.size * .45);
-      ctx.moveTo(candy.size * .72, 0); ctx.lineTo(candy.size * 1.25, -candy.size * .45); ctx.lineTo(candy.size * 1.2, candy.size * .45);
-      ctx.strokeStyle = candy.color; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.restore();
-    }
-    if (candies.length) frame = requestAnimationFrame(animate);
-    else { frame = 0; lastFrame = 0; }
-  };
-  window.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    if (!last) { last = { x: event.clientX, y: event.clientY }; return; }
-    const dx = event.clientX - last.x, dy = event.clientY - last.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance < 2) return;
-    const steps = Math.min(10, Math.ceil(distance / 7));
-    for (let step = 0; step < steps; step++) {
-      const ratio = (step + 1) / steps;
-      const x = last.x + dx * ratio;
-      const y = last.y + dy * ratio;
-      for (let burst = 0; burst < 2; burst++) candies.push({
-        x: x + (Math.random() - .5) * 18,
-        y: y + (Math.random() - .5) * 18,
-        vx: (Math.random() - .5) * .55,
-        vy: (Math.random() - .5) * .48,
-        size: 3.4 + Math.random() * 2.1,
-        angle: Math.random() * Math.PI,
-        spin: (Math.random() - .5) * .02,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        born: performance.now(),
-        life: 2200 + Math.random() * 1000,
-      });
-    }
-    last = { x: event.clientX, y: event.clientY };
-    if (candies.length > 150) candies.splice(0, candies.length - 150);
-    if (!frame) frame = requestAnimationFrame(animate);
-  }, { passive: true });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { candies.length = 0; last = null; lastFrame = 0; if (frame) cancelAnimationFrame(frame); frame = 0; }
   });
 }

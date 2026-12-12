@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sistema visual · Cuento ilustrado</title>
+    <link rel="stylesheet" href="storybook.css" />
+    <style>
+      body { padding: 48px; }
+      .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 28px 0; }
+      .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+      .tale { padding: 18px; border: 2px solid var(--tale-ink); border-radius: 18px; background: var(--tale-night); color: var(--tale-paper); }
+      .tale span { display: inline-block; width: 26px; height: 26px; margin-right: 4px; border-radius: 50%; border: 2px solid #0003; }
+      .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+      .icons figure { margin: 0; padding: 12px 6px; text-align: center; font-size: 12px; border: 1px dashed var(--tale-line); border-radius: 12px; }
+      .icons svg { width: 34px; height: 34px; color: var(--tale-ink); }
+    </style>
+  </head>
+  <body class="sb-page" data-tale="menu">
+    <p class="sb-kicker">Sistema visual compartido</p>
+    <h1 class="sb-display" style="font-size: var(--step-4)">Un pequeño <em>cuento</em> ilustrado</h1>
+    <svg class="sb-squiggle" viewBox="0 0 24 24" preserveAspectRatio="none"><path d="M1 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0 3 3 4 1" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    <div class="row">
+      <a class="sb-button" href="#">Abrir la carta <i data-icon="arrow-right"></i></a>
+      <button class="sb-button sb-button--ghost" type="button"><i data-icon="music-on"></i> Música</button>
+      <button class="sb-button sb-button--round" type="button"><i data-icon="pause" data-label="Pausar"></i></button>
+      <div class="sb-stamp">dic<b>25</b>2026</div>
+      <p class="sb-note">Una nota escrita con <span class="sb-hand" style="font-size:1.4em;color:var(--tale-accent)">cariño</span></p>
+    </div>
+    <div class="row">
+      <article class="sb-card sb-tape" style="max-width:320px"><h2 class="sb-display" style="font-size:var(--step-2);margin:0">Tarjeta de papel</h2><p>Borde dibujado, cinta adhesiva y sombra plana.</p></article>
+      <figure class="sb-polaroid" style="width:220px;--tilt:4deg"><img src="../assets/image.png" alt="" /><figcaption>nuestra Navidad</figcaption></figure>
+    </div>
+    <h2 class="sb-display" style="font-size:var(--step-2)">Paletas</h2>
+    <div class="swatches" id="swatches"></div>
+    <h2 class="sb-display" style="font-size:var(--step-2)">Iconos</h2>
+    <div class="icons" id="icons"></div>
+    <script type="module">
+      import { icon, iconNames, mountIcons } from "../src/shared/icons.js";
+      mountIcons();
+      document.getElementById("icons").innerHTML = iconNames.map((n) => `<figure>${icon(n)}<figcaption>${n}</figcaption></figure>`).join("");
+      document.getElementById("swatches").innerHTML = ["menu", "flores", "navidad", "ano-nuevo", "san-valentin", "cumpleanos"]
+        .map((t) => `<div class="tale" data-tale="${t}"><b class="sb-display" style="font-size:1.4rem">${t}</b><br>${["--tale-paper","--tale-ink","--tale-accent","--tale-accent-2","--tale-glow"].map((v) => `<span style="background:var(${v})"></span>`).join("")}</div>`).join("");
+    </script>
+  </body>
+</html>

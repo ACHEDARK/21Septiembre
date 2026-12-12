@@ -1,119 +1,103 @@
-import { createFeaturedPostcard, createPostcardWorld } from "./menu-world.js";
+import { createPostcardWorld } from "./menu-world.js";
+import { iconFor, sceneSVG, taleFor } from "./menu-art.js";
+import { initMenuCover } from "./menu-cover.js";
 import { celebrations, getDateStatus, isDeveloperPreview } from "./special-dates.js";
+import { icon, mountIcons } from "./shared/icons.js";
 
 const list = document.querySelector("#celebration-list");
 const count = document.querySelector("#memory-count");
 const cards = new Map();
-let featuredPostcard = null;
-const toneColors = {
-  sunflower: "#dfbc63",
-  winter: "#8fc2b3",
-  midnight: "#b2a3e7",
-  rose: "#e59cac",
-  birthday: "#cb9dda",
-};
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+const DAY = 86400000;
 
-const countdown = (milliseconds) => {
+const monthShort = (month) =>
+  new Intl.DateTimeFormat("es", { month: "short" })
+    .format(new Date(2026, month - 1, 1))
+    .replace(".", "")
+    .toUpperCase();
+
+const pad = (value) => String(value).padStart(2, "0");
+
+function splitTime(milliseconds) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainder = seconds % 60;
-  return `${days} d · ${String(hours).padStart(2, "0")} h · ${String(minutes).padStart(2, "0")} m · ${String(remainder).padStart(2, "0")} s`;
-};
+  return {
+    days: Math.floor(seconds / 86400),
+    hours: Math.floor((seconds % 86400) / 3600),
+    minutes: Math.floor((seconds % 3600) / 60),
+    seconds: seconds % 60,
+  };
+}
+
+function spokenCountdown(milliseconds) {
+  const { days, hours, minutes } = splitTime(milliseconds);
+  return `Faltan ${days} días, ${hours} horas y ${minutes} minutos`;
+}
 
 function seasonalStage(status) {
   if (status.unlocked) return "today";
-  const days = Math.ceil(status.remaining / 86400000);
+  const days = Math.ceil(status.remaining / DAY);
   if (days <= 1) return "eve";
   if (days <= 7) return "week";
   if (days <= 30) return "near";
   return "distant";
 }
 
-function stageLabel(stage) {
-  return {
-    distant: "",
-    near: "A pocos días",
-    week: "Esta semana",
-    eve: "Mañana",
-    today: "Hoy",
-  }[stage];
+const STAGE_LABELS = { distant: "", near: "A pocos días", week: "Esta semana", eve: "Mañana", today: "Hoy" };
+
+function previewPath(celebration) {
+  if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return celebration.path;
+  const pages = { "flores-amarillas": "/flores-amarillas.html", navidad: "/navidad.html", "ano-nuevo": "/ano-nuevo.html" };
+  return pages[celebration.id] || `/experiencia.html?celebration=${encodeURIComponent(celebration.id)}`;
 }
 
-function updateSeasonalMood(statuses) {
-  const upcoming = [...statuses].sort((a, b) => {
-    const aTime = a.status.unlocked ? -1 : a.status.remaining;
-    const bTime = b.status.unlocked ? -1 : b.status.remaining;
-    return aTime - bTime;
-  })[0];
-  const stage = seasonalStage(upcoming.status);
-  const nextDay = document.querySelector("#next-day");
-  const nextMonth = document.querySelector("#next-month");
-  const nextTitle = document.querySelector("#next-title");
-  const nextLabel = document.querySelector("#next-label");
-  if (nextDay && nextMonth && nextTitle && nextLabel) {
-    nextDay.textContent = String(upcoming.celebration.day).padStart(2, "0");
-    nextMonth.textContent = new Intl.DateTimeFormat("es", { month: "short" })
-      .format(new Date(2026, upcoming.celebration.month - 1, 1))
-      .replace(".", "")
-      .toUpperCase();
-    nextTitle.textContent = upcoming.celebration.title;
-    const daysLeft = Math.ceil(upcoming.status.remaining / 86400000);
-    nextLabel.textContent = upcoming.status.unlocked
-      ? "Ya puedes abrir esta sorpresa"
-      : daysLeft <= 1
-        ? "Llega mañana"
-        : `Faltan ${daysLeft} días para abrirla`;
-    featuredPostcard?.update(upcoming.celebration, nextLabel.textContent);
-  }
-  document.body.dataset.seasonalStage = stage;
-  document.body.dataset.seasonalTone = upcoming.celebration.tone;
-  document.body.style.setProperty(
-    "--seasonal-accent",
-    toneColors[upcoming.celebration.tone] || "#ead17c",
-  );
-  const note = document.querySelector(".timezone-note");
-  if (isDeveloperPreview()) {
-    note.textContent = "Vista previa para desarrollo · todas las fechas abiertas";
-    note.classList.add("preview-notice");
-  }
-  document.body.style.setProperty(
-    "--ambient-strength",
-    stage === "today"
-      ? "18%"
-      : stage === "eve"
-        ? "15%"
-        : stage === "week"
-          ? "12%"
-          : stage === "near"
-            ? "8%"
-            : "3%",
-  );
+/* ---------------- Índice ---------------- */
+
+function entryMarkup(celebration, index) {
+  return `
+    <span class="entry-chapter" aria-hidden="true"><small>Capítulo</small><b>${ROMAN[index] || index + 1}</b></span>
+    <span class="entry-icon" aria-hidden="true">${icon(iconFor(celebration))}</span>
+    <div class="entry-main">
+      <h4 class="entry-title"><span>${celebration.title}</span><span class="entry-leader" aria-hidden="true"></span></h4>
+      <p class="entry-description">${celebration.description}</p>
+    </div>
+    <span class="entry-stamp" role="img" aria-label="${celebration.date}"><b>${pad(celebration.day)}</b>${monthShort(celebration.month)}</span>
+    <div class="entry-state">
+      <p class="entry-status"><span class="entry-status-icon"></span><span class="card-status"></span><span class="entry-season"></span></p>
+      <p class="entry-countdown"></p>
+      <div class="card-entry"></div>
+    </div>`;
+}
+
+function countdownMarkup(milliseconds) {
+  const { days, hours, minutes, seconds } = splitTime(milliseconds);
+  return `${icon("hourglass")}<span class="card-countdown"><b>${days}</b>d <b>${pad(hours)}</b>h <b>${pad(minutes)}</b>m <b>${pad(seconds)}</b>s</span>`;
 }
 
 function updateAvailability(card, unlocked) {
-  const { article, message, timer, entry } = card;
+  const { article, message, statusIcon, entry, timer } = card;
   article.dataset.locked = String(!unlocked);
+  const link = (label, href, iconName, extraClass = "") => {
+    const anchor = document.createElement("a");
+    anchor.className = `card-action ${extraClass}`.trim();
+    anchor.href = href;
+    anchor.innerHTML = `${label}${icon(iconName)}`;
+    return anchor;
+  };
+
   if (unlocked) {
+    statusIcon.innerHTML = icon("eye");
     message.textContent = "Disponible hoy";
-    timer.textContent = "";
-    timer.removeAttribute("aria-label");
-    const link = document.createElement("a");
-    link.className = "card-action";
-    link.href = card.celebration.path;
-    link.textContent = "Abrir recuerdo";
-    entry.replaceChildren(link);
+    timer.replaceChildren();
+    timer.hidden = true;
+    entry.replaceChildren(link("Abrir recuerdo", card.celebration.path, "arrow-right"));
     return;
   }
 
+  statusIcon.innerHTML = icon("lock");
+  timer.hidden = false;
   if (isDeveloperPreview()) {
     message.textContent = "Bloqueado para visitantes";
-    const preview = document.createElement("a");
-    preview.className = "card-action preview-action";
-    preview.href = previewPath(card.celebration);
-    preview.textContent = "Ver vista previa";
-    entry.replaceChildren(preview);
+    entry.replaceChildren(link("Ver vista previa", previewPath(card.celebration), "eye", "preview-action"));
     return;
   }
 
@@ -124,187 +108,113 @@ function updateAvailability(card, unlocked) {
   entry.replaceChildren(locked);
 }
 
-function previewPath(celebration) {
-  if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1")
-    return celebration.path;
-  return celebration.id === "flores-amarillas"
-    ? "/flores-amarillas.html"
-    : celebration.id === "navidad"
-      ? "/navidad.html"
-      : celebration.id === "ano-nuevo"
-        ? "/ano-nuevo.html"
-    : `/experiencia.html?celebration=${encodeURIComponent(celebration.id)}`;
+function updateTimer(card, status) {
+  if (status.unlocked) return;
+  card.timer.innerHTML = countdownMarkup(status.remaining);
+  card.timer.setAttribute("aria-label", spokenCountdown(status.remaining));
 }
 
-function initCardEffects() {
-  const pointer = matchMedia("(pointer: fine)").matches;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!pointer || reducedMotion) return;
-
-  document.querySelectorAll(".memory-card").forEach((card) => {
-    card.addEventListener("pointermove", (event) => {
-      const bounds = card.getBoundingClientRect();
-      const x = (event.clientX - bounds.left) / bounds.width;
-      const y = (event.clientY - bounds.top) / bounds.height;
-      card.style.setProperty("--mx", `${x * 100}%`);
-      card.style.setProperty("--my", `${y * 100}%`);
-      card.style.setProperty("--tilt-x", `${(0.5 - y) * 9}deg`);
-      card.style.setProperty("--tilt-y", `${(x - 0.5) * 11}deg`);
-    });
-    card.addEventListener("pointerleave", () => {
-      card.style.setProperty("--tilt-x", "0deg");
-      card.style.setProperty("--tilt-y", "0deg");
-    });
-  });
+function buildIndex(now) {
+  list.replaceChildren(
+    ...celebrations.map((celebration, index) => {
+      const status = getDateStatus(celebration, now);
+      const article = document.createElement("li");
+      article.className = "memory-card index-entry";
+      article.style.setProperty("--entry-index", index);
+      article.dataset.tale = taleFor(celebration);
+      article.dataset.tone = celebration.tone;
+      article.innerHTML = entryMarkup(celebration, index);
+      const card = {
+        article,
+        celebration,
+        message: article.querySelector(".card-status"),
+        statusIcon: article.querySelector(".entry-status-icon"),
+        season: article.querySelector(".entry-season"),
+        timer: article.querySelector(".entry-countdown"),
+        entry: article.querySelector(".card-entry"),
+      };
+      cards.set(celebration.id, card);
+      updateAvailability(card, status.unlocked);
+      return article;
+    }),
+  );
 }
 
-function initCursorGlitter() {
-  const canvas = document.querySelector("#cursor-glitter");
-  const context = canvas?.getContext("2d");
-  if (!context || !matchMedia("(pointer: fine)").matches ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+/* ---------------- La próxima carta ---------------- */
 
-  let width = 0, height = 0, frame = 0, lastPoint = null, lastFrame = 0;
-  const particles = [];
-  const resize = () => {
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.6);
-    width = window.innerWidth; height = window.innerHeight;
-    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  };
-  const draw = (timestamp) => {
-    const delta = Math.min((timestamp - (lastFrame || timestamp)) / 16.67, 2);
-    lastFrame = timestamp;
-    context.clearRect(0, 0, width, height);
-    context.globalCompositeOperation = "lighter";
-    for (let index = particles.length - 1; index >= 0; index--) {
-      const particle = particles[index];
-      const progress = (timestamp - particle.born) / particle.life;
-      if (progress >= 1) { particles.splice(index, 1); continue; }
-      particle.x += particle.vx * delta; particle.y += particle.vy * delta;
-      const fadeIn = Math.min(progress * 7, 1);
-      const fadeOut = Math.pow(1 - progress, 1.65);
-      const alpha = fadeIn * fadeOut * particle.opacity;
-      const twinkle = 0.82 + Math.sin(timestamp / particle.twinkleSpeed + particle.phase) * 0.18;
-      const radius = particle.size * (0.82 + progress * 0.28);
-      const glow = context.createRadialGradient(particle.x, particle.y, 0, particle.x, particle.y, radius * 5.5);
-      glow.addColorStop(0, "rgba(255, 239, 196, " + (alpha * twinkle * 0.62) + ")");
-      glow.addColorStop(0.24, "rgba(245, 211, 139, " + (alpha * twinkle * 0.25) + ")");
-      glow.addColorStop(1, "rgba(245, 211, 139, 0)");
-      context.fillStyle = glow;
-      context.beginPath(); context.arc(particle.x, particle.y, radius * 5.5, 0, Math.PI * 2); context.fill();
-      context.fillStyle = "rgba(255, 247, 224, " + (alpha * twinkle * 0.82) + ")";
-      context.beginPath(); context.arc(particle.x, particle.y, Math.max(0.55, radius * 0.58), 0, Math.PI * 2); context.fill();
-    }
-    context.globalCompositeOperation = "source-over";
-    if (particles.length) frame = requestAnimationFrame(draw); else { frame = 0; lastFrame = 0; }
-  };
-  const emit = (x, y, directionX, directionY, density = 1) => {
-    const angle = Math.random() * Math.PI * 2;
-    const spread = 2 + Math.random() * 9;
-    const life = 850 + Math.random() * 650;
-    particles.push({
-      x:x + Math.cos(angle) * spread, y:y + Math.sin(angle) * spread,
-      vx:-directionX * (0.12 + Math.random() * 0.2) + (Math.random() - 0.5) * 0.24,
-      vy:-directionY * (0.12 + Math.random() * 0.2) + (Math.random() - 0.5) * 0.24,
-      size:(0.9 + Math.random() * 2.4) * density,
-      opacity:0.46 + Math.random() * 0.4, born:performance.now(), life,
-      phase:Math.random() * Math.PI * 2, twinkleSpeed:190 + Math.random() * 280,
-    });
-    if (particles.length > 180) particles.splice(0, particles.length - 180);
-    if (!frame) frame = requestAnimationFrame(draw);
-  };
+const nextLetter = {
+  root: document.querySelector("#next-letter"),
+  stamp: document.querySelector("#next-stamp"),
+  day: document.querySelector("#next-day"),
+  month: document.querySelector("#next-month"),
+  title: document.querySelector("#next-title"),
+  label: document.querySelector("#next-label"),
+  countdown: document.querySelector("#next-countdown"),
+  current: "",
+};
 
-  resize(); window.addEventListener("resize", resize, { passive:true });
-  window.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    if (!lastPoint) { lastPoint = { x:event.clientX, y:event.clientY }; emit(event.clientX, event.clientY, 0, 0, 1.15); return; }
-    const dx = event.clientX - lastPoint.x, dy = event.clientY - lastPoint.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance < 3) return;
-    const steps = Math.ceil(distance / 8);
-    for (let step = 1; step <= steps; step++) {
-      const ratio = step / steps;
-      const x = lastPoint.x + dx * ratio, y = lastPoint.y + dy * ratio;
-      emit(x, y, dx / distance, dy / distance);
-      if (Math.random() > 0.43) emit(x, y, dx / distance, dy / distance, 0.55);
-    }
-    lastPoint = { x:event.clientX, y:event.clientY };
-  }, { passive:true });
+function updateNextLetter(upcoming) {
+  const { celebration, status } = upcoming;
+  if (nextLetter.current !== celebration.id) {
+    nextLetter.current = celebration.id;
+    nextLetter.root.dataset.tale = taleFor(celebration);
+    nextLetter.stamp.innerHTML = sceneSVG(celebration, { idPrefix: "stamp-" });
+    nextLetter.day.textContent = pad(celebration.day);
+    nextLetter.month.textContent = monthShort(celebration.month);
+    nextLetter.title.textContent = celebration.title;
+  }
+  const daysLeft = Math.ceil(status.remaining / DAY);
+  nextLetter.label.textContent = status.unlocked
+    ? "Ya puedes abrir esta sorpresa"
+    : daysLeft <= 1
+      ? "Llega mañana"
+      : `Faltan ${daysLeft} días para abrirla`;
+  const parts = splitTime(status.remaining);
+  for (const unit of nextLetter.countdown.querySelectorAll("[data-unit]")) {
+    const value = parts[unit.dataset.unit];
+    unit.textContent = unit.dataset.unit === "days" ? String(value) : pad(value);
+  }
+  nextLetter.countdown.hidden = status.unlocked;
+  nextLetter.countdown.setAttribute("aria-label", status.unlocked ? "Disponible hoy" : spokenCountdown(status.remaining));
 }
+
+/* ---------------- Ciclo ---------------- */
 
 function render() {
   const now = new Date();
-  count.textContent = `${celebrations.length} recuerdos`;
-
-  if (!cards.size) {
-    const statuses = [];
-    list.replaceChildren(
-      ...celebrations.map((celebration, index) => {
-        const status = getDateStatus(celebration, now);
-        const stage = seasonalStage(status);
-        statuses.push({ celebration, status });
-        const article = document.createElement("article");
-        article.className = "memory-card";
-        article.style.setProperty("--card-index", index);
-        article.dataset.tone = celebration.tone;
-        article.dataset.locked = String(!status.unlocked);
-        article.dataset.proximity = stage;
-        const monthShort = new Intl.DateTimeFormat("es", { month: "short" })
-          .format(new Date(2026, celebration.month - 1, 1))
-          .replace(".", "")
-          .toUpperCase();
-        article.innerHTML = `<div class="card-top"><span class="card-calendar" aria-hidden="true"><b>${monthShort}</b><strong>${String(celebration.day).padStart(2, "0")}</strong></span><span class="card-date-group"><span class="card-date">${celebration.date}</span><span class="card-season">${stageLabel(stage)}</span></span></div><div class="card-info"><h3 class="card-title">${celebration.title}</h3><p class="card-description">${celebration.description}</p></div><div class="card-bottom"><span class="card-status"></span><span class="card-countdown"></span><span class="card-entry"></span></div>`;
-
-        const card = {
-          article,
-          message: article.querySelector(".card-status"),
-          timer: article.querySelector(".card-countdown"),
-          entry: article.querySelector(".card-entry"),
-          season: article.querySelector(".card-season"),
-          celebration,
-        };
-        cards.set(celebration.id, card);
-        updateAvailability(card, status.unlocked);
-        if (!status.unlocked) {
-          card.timer.textContent = countdown(status.remaining);
-          card.timer.setAttribute(
-            "aria-label",
-            `Tiempo restante: ${card.timer.textContent}`,
-          );
-        }
-        return article;
-      }),
-    );
-    updateSeasonalMood(statuses);
-    return;
-  }
-
+  if (!cards.size) buildIndex(now);
   const statuses = [];
   for (const card of cards.values()) {
     const status = getDateStatus(card.celebration, now);
     const stage = seasonalStage(status);
     statuses.push({ celebration: card.celebration, status });
-
     if (card.article.dataset.proximity !== stage) {
       card.article.dataset.proximity = stage;
-      card.season.textContent = stageLabel(stage);
+      card.season.textContent = STAGE_LABELS[stage];
+      card.season.hidden = !STAGE_LABELS[stage];
     }
-    if (card.article.dataset.locked !== String(!status.unlocked)) {
-      updateAvailability(card, status.unlocked);
-    }
-    if (!status.unlocked) {
-      card.timer.textContent = countdown(status.remaining);
-      card.timer.setAttribute(
-        "aria-label",
-        `Tiempo restante: ${card.timer.textContent}`,
-      );
-    }
+    if (card.article.dataset.locked !== String(!status.unlocked)) updateAvailability(card, status.unlocked);
+    updateTimer(card, status);
   }
-  updateSeasonalMood(statuses);
+  const upcoming = statuses.reduce((best, item) => {
+    const time = item.status.unlocked ? -1 : item.status.remaining;
+    const bestTime = best.status.unlocked ? -1 : best.status.remaining;
+    return time < bestTime ? item : best;
+  });
+  updateNextLetter(upcoming);
+  document.body.dataset.seasonalStage = seasonalStage(upcoming.status);
 }
 
+count.innerHTML = `${icon("envelope")}<span>${celebrations.length} recuerdos</span>`;
+if (isDeveloperPreview()) {
+  const note = document.querySelector("#timezone-note");
+  note.innerHTML = `${icon("eye")}<span>Vista previa para desarrollo · todas las fechas abiertas</span>`;
+  note.classList.add("preview-notice");
+}
+mountIcons(document);
 render();
+window.setInterval(render, 1000);
+
 const worldCanvas = document.querySelector("#postcard-canvas");
 const postcardWorld = createPostcardWorld(worldCanvas, celebrations, isDeveloperPreview(), (celebration) => {
   const link = cards.get(celebration.id)?.article.querySelector(".card-entry a");
@@ -313,13 +223,7 @@ const postcardWorld = createPostcardWorld(worldCanvas, celebrations, isDeveloper
 if (!postcardWorld) {
   document.querySelector("#postcard-world")?.classList.add("is-fallback");
   const instruction = document.querySelector("#world-instruction");
-  if (instruction) instruction.textContent = "Este dispositivo no pudo abrir las postales 3D. Puedes elegir una desde el \u00edndice.";
+  if (instruction) instruction.textContent = "Este dispositivo no pudo abrir las postales 3D. Puedes elegir una desde el índice.";
 }
-featuredPostcard = createFeaturedPostcard(
-  document.querySelector("#featured-postcard-canvas"),
-  document.querySelector(".next-date-card"),
-);
-if (featuredPostcard) render();
-else document.querySelector(".next-date-card")?.classList.add("is-fallback");
-initCursorGlitter();
-window.setInterval(render, 1000);
+
+initMenuCover(document.querySelector("#cover-art"), document.querySelector("#cursor-glitter"));

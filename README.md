@@ -24,13 +24,23 @@ npm test
 
 Las pruebas de navegador requieren `npx playwright install chromium` la primera vez.
 
+## Sistema visual: cuento ilustrado
+
+Todas las páginas comparten un mismo lenguaje de libro ilustrado: papel con textura, escenas SVG dibujadas en código y en capas con parallax, y los osos como protagonistas en polaroids y recortes.
+
+- `shared/storybook.css`: tipografía (Fraunces SOFT, Nunito y Caveat Brush), escala `--step-*`, paleta por fecha mediante `data-tale` en `<body>` (`menu`, `flores`, `navidad`, `ano-nuevo`, `san-valentin`, `cumpleanos`) y componentes `.sb-*` (botones, tarjeta de papel, cinta, polaroid, sello, nota). Cada página lo carga antes de su propio CSS.
+- `src/shared/icons.js`: iconos SVG dibujados a mano. En HTML se escribe `<i data-icon="gift"></i>` y `mountIcons()` lo reemplaza; desde JS se usan `icon(nombre)` y `setIcon(botón, nombre)`. No se usan símbolos de texto (✦ ✿ ♡…) como iconos.
+- Ventana de Navidad en arte ASCII animado: `scripts/ascii_window.py` (Python 3 + Pillow) convierte `assets/image copy 7.png` en `src/christmas-ascii-data.js` (carácter, color y tipo de cada celda) y `src/christmas-ascii.js` lo dibuja en un canvas con aparición decodificada, luces que titilan, estrella, fuego y nieve. Para regenerarlo: `py scripts/ascii_window.py` (opcional `--cols 78 --image "assets/..."`). El `.js` generado se versiona, así que Vercel no necesita Python.
+- `shared/preview.html`: muestra de tokens, paletas, componentes e iconos (ábrela con `npm run dev`).
+- Ilustraciones por página: `src/menu-art.js` y `src/menu-cover.js` (portada y postales del menú), `src/christmas-art.js` (Navidad), `src/flores-scene.js` y `src/flores-textures.js` (entrada y sprites pintados de la galaxia), `src/experiences/ano-nuevo-art.js` y `ano-nuevo-sky.js` (escena de medianoche y fuegos artificiales), `src/experiences/experience-art.js` (San Valentín y cumpleaños).
+
 ## Archivos
 
 - `index.html`: menú de fechas especiales.
 - `flores-amarillas.html`: experiencia original de las flores amarillas.
 - `navidad.html`, `navidad.css`, `src/experiences/navidad.js`: experiencia navideña, ilustración del árbol, regalos interactivos, deseos y animaciones de nieve.
 - `src/config.js`: nombre especial, alias íntimos, partículas, flores, giro, calidad, velocidad, colores, glow, cámara y frecuencia de mensajes.
-- `src/galaxy.js`: renderer, cámara, shaders, espiral 3D, texturas de flores, parallax, partículas del nombre y explosiones.
+- `src/galaxy.js`: renderer, cámara, shaders, espiral 3D, parallax, partículas del nombre y explosiones. Las texturas pintadas (girasoles, pétalos, polen, estrellas y cielo de acuarela) están en `src/flores-textures.js`.
 - `src/messages.js`: 104 frases para Zoraya y 104 para amistad, con categorías y barajado sin repetir hasta agotar el banco.
 - `src/messages.js`: también contiene sorpresas cortas para flores y 25 notas de apoyo para estrellas de colores, con mensajes sobre descanso, salud, estrés, tesis, graduación y orgullo por sus logros.
 - `src/audio.js`: ambiente, viento y campanillas sintetizados mediante Web Audio.
@@ -56,7 +66,7 @@ Para publicar, ejecuta `npm run build` y despliega los archivos estáticos de es
 
 ## Colección de fechas especiales
 
-La ruta `/` muestra el menú de recuerdos. La experiencia original se conserva en `/flores-amarillas`; sus contenidos, animaciones y controles siguen en el mismo HTML y código fuente. Navidad tiene una experiencia independiente en `/navidad`, con árbol interactivo, luces, regalos y mensajes. San Valentín y el cumpleaños usan una plantilla compartida mientras se preparan sus experiencias particulares.
+La ruta `/` muestra el menú de recuerdos. La experiencia original se conserva en `/flores-amarillas`; sus contenidos, animaciones y controles siguen en el mismo HTML y código fuente. Navidad tiene una experiencia independiente en `/navidad`, con árbol interactivo, luces, regalos y mensajes. San Valentín (sobre con una carta que se abre) y el cumpleaños (pastel con velas que se soplan) comparten la plantilla `experiencia.html`, con escena y paleta propias según `?celebration=`.
 
 `src/special-dates.js` centraliza el catálogo, las rutas, las fechas anuales y la zona horaria `America/Bogota`. `firstYear` indica desde cuándo aplica cada celebración: se habilita durante su fecha local y vuelve a bloquearse al día siguiente hasta la próxima ocurrencia. El menú refresca las cuentas regresivas cada segundo. Al añadir una fecha, agrega una entrada al catálogo y define su ruta en `vercel.json`; para una experiencia visual propia, crea una página o amplía la plantilla compartida.
 

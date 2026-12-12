@@ -1,0 +1,194 @@
+/*
+  Sistema visual compartido "Cuento ilustrado".
+  Cada página carga este archivo antes de su CSS propio y elige su paleta
+  con un atributo en <body>: data-tale="menu|flores|navidad|ano-nuevo|san-valentin|cumpleanos".
+  Las páginas solo deben sobrescribir los tokens --tale-*; los componentes .sb-* ya los usan.
+*/
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..800,0..100,0..1;1,9..144,300..800,0..100,0..1&family=Nunito:ital,wght@0,400..800;1,400..700&family=Caveat+Brush&display=swap");
+
+:root {
+  /* Tipografía */
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-body: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-hand: "Caveat Brush", "Segoe Print", cursive;
+  --display-soft: "SOFT" 100, "WONK" 1;
+
+  /* Escala */
+  --step--1: clamp(.82rem, .79rem + .15vw, .92rem);
+  --step-0: clamp(1rem, .96rem + .2vw, 1.12rem);
+  --step-1: clamp(1.25rem, 1.15rem + .5vw, 1.55rem);
+  --step-2: clamp(1.6rem, 1.35rem + 1.2vw, 2.3rem);
+  --step-3: clamp(2.2rem, 1.7rem + 2.4vw, 3.8rem);
+  --step-4: clamp(2.9rem, 2rem + 4.4vw, 6.2rem);
+
+  /* Forma */
+  --radius-s: 10px;
+  --radius-m: 18px;
+  --radius-l: 30px;
+  --radius-blob: 42% 58% 55% 45% / 48% 42% 58% 52%;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+
+  /* Textura de papel, generada (sin imágenes externas) */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .2 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --paper-fibers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.012 .18' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .32 0 0 0 0 .22 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+
+  /* Paleta base (menú: portada de libro en papel crema) */
+  --tale-paper: #f6ecd8;
+  --tale-paper-deep: #ecdcbc;
+  --tale-ink: #2b2236;
+  --tale-ink-soft: #5d5266;
+  --tale-night: #1d2243;
+  --tale-accent: #e0613f;
+  --tale-accent-2: #3f7f6e;
+  --tale-glow: #f6c453;
+  --tale-on-accent: #fff8ec;
+  --tale-line: color-mix(in srgb, var(--tale-ink) 22%, transparent);
+  --tale-shadow: 0 1px 0 #fff6 inset, 0 18px 40px -18px color-mix(in srgb, var(--tale-ink) 55%, transparent);
+}
+
+/* Paletas por cuento. Fondos "night" son la escena; "paper" son tarjetas y cartas. */
+[data-tale="flores"] {
+  --tale-paper: #fbf0d4; --tale-paper-deep: #f2dfae; --tale-ink: #241f3d; --tale-ink-soft: #5b5576;
+  --tale-night: #15183a; --tale-accent: #f2a922; --tale-accent-2: #6c9a4f; --tale-glow: #ffd45e; --tale-on-accent: #2a1d05;
+}
+[data-tale="navidad"] {
+  --tale-paper: #f8f0e2; --tale-paper-deep: #ecd9bb; --tale-ink: #1f2b29; --tale-ink-soft: #55625d;
+  --tale-night: #10233a; --tale-accent: #c2363f; --tale-accent-2: #24584a; --tale-glow: #f1c065; --tale-on-accent: #fff6ea;
+}
+[data-tale="ano-nuevo"] {
+  --tale-paper: #f4eefb; --tale-paper-deep: #e2d6f3; --tale-ink: #251b3f; --tale-ink-soft: #625a7d;
+  --tale-night: #1a1336; --tale-accent: #a98bf0; --tale-accent-2: #6fc3c9; --tale-glow: #f3d79b; --tale-on-accent: #1c1236;
+}
+[data-tale="san-valentin"] {
+  --tale-paper: #fdeee9; --tale-paper-deep: #f6d4cc; --tale-ink: #45182a; --tale-ink-soft: #7d4d5c;
+  --tale-night: #3a1222; --tale-accent: #e0506f; --tale-accent-2: #f19a7d; --tale-glow: #ffc7b6; --tale-on-accent: #fff4f1;
+}
+[data-tale="cumpleanos"] {
+  --tale-paper: #fff4df; --tale-paper-deep: #fbe1b4; --tale-ink: #3b2620; --tale-ink-soft: #775f55;
+  --tale-night: #24324a; --tale-accent: #ff8a5c; --tale-accent-2: #58b89a; --tale-glow: #ffd970; --tale-on-accent: #2d1a12;
+}
+
+/* ---------- Base ---------- */
+.sb-page {
+  margin: 0;
+  color: var(--tale-ink);
+  background-color: var(--tale-paper);
+  background-image: var(--paper-grain), var(--paper-fibers);
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.sb-page--night {
+  color: var(--tale-paper);
+  background-color: var(--tale-night);
+  background-image: var(--paper-grain);
+  background-blend-mode: soft-light;
+}
+
+.sb-display {
+  font-family: var(--font-display);
+  font-variation-settings: var(--display-soft);
+  font-optical-sizing: auto;
+  font-weight: 560;
+  line-height: .98;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+.sb-display em { font-style: italic; font-weight: 420; color: var(--tale-accent); }
+.sb-hand { font-family: var(--font-hand); font-weight: 400; letter-spacing: .01em; line-height: 1.15; }
+.sb-kicker {
+  display: inline-flex; align-items: center; gap: .55em;
+  font-family: var(--font-hand); font-size: var(--step-1); color: var(--tale-accent);
+  transform: rotate(-2deg);
+}
+
+/* ---------- Iconos (shared/icons.svg) ---------- */
+.sb-icon {
+  width: 1.15em; height: 1.15em; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  vertical-align: -.18em;
+}
+.sb-icon--fill { fill: currentColor; stroke: none; }
+
+/* ---------- Botones ---------- */
+.sb-button {
+  --btn-bg: var(--tale-accent);
+  --btn-fg: var(--tale-on-accent);
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: .6em;
+  min-height: 52px; padding: .75em 1.5em;
+  border: 2px solid var(--tale-ink); border-radius: 999px;
+  color: var(--btn-fg); background: var(--btn-bg);
+  font: 750 var(--step-0)/1 var(--font-body);
+  text-decoration: none; cursor: pointer;
+  box-shadow: 0 5px 0 var(--tale-ink);
+  transition: transform .18s var(--ease-out), box-shadow .18s var(--ease-out), filter .2s;
+}
+.sb-button:hover { transform: translateY(-2px) rotate(-.6deg); box-shadow: 0 7px 0 var(--tale-ink); }
+.sb-button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--tale-ink); }
+.sb-button--ghost { --btn-bg: transparent; --btn-fg: currentColor; border-color: currentColor; box-shadow: 0 4px 0 currentColor; }
+.sb-button--round { width: 52px; padding: 0; }
+.sb-page--night .sb-button { border-color: var(--tale-paper); box-shadow: 0 5px 0 color-mix(in srgb, var(--tale-paper) 70%, #000); }
+.sb-page--night .sb-button--ghost { color: var(--tale-paper); }
+.sb-button:focus-visible, .sb-focus:focus-visible { outline: 3px dashed var(--tale-glow); outline-offset: 5px; }
+
+/* ---------- Tarjeta de papel con borde dibujado ---------- */
+.sb-card {
+  position: relative;
+  padding: clamp(20px, 3vw, 34px);
+  color: var(--tale-ink);
+  background-color: var(--tale-paper);
+  background-image: var(--paper-grain);
+  border: 2px solid var(--tale-ink);
+  border-radius: var(--radius-m) var(--radius-l) var(--radius-m) var(--radius-l);
+  box-shadow: 6px 7px 0 color-mix(in srgb, var(--tale-ink) 85%, transparent);
+}
+/* Cinta adhesiva para "pegar" fotos o notas */
+.sb-tape::before {
+  position: absolute; z-index: 2; top: -14px; left: 50%;
+  width: 92px; height: 26px; content: "";
+  background: color-mix(in srgb, var(--tale-glow) 62%, transparent);
+  border-left: 2px dotted #fff8; border-right: 2px dotted #fff8;
+  transform: translateX(-50%) rotate(-4deg);
+  mix-blend-mode: multiply;
+}
+/* Marco de polaroid para las ilustraciones de los osos */
+.sb-polaroid {
+  position: relative; display: inline-block;
+  padding: 12px 12px 46px;
+  background: #fffdf7; background-image: var(--paper-grain);
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #0002, 0 22px 40px -16px #0007;
+  transform: rotate(var(--tilt, -3deg));
+}
+.sb-polaroid img { display: block; width: 100%; height: auto; border-radius: 2px; }
+.sb-polaroid figcaption { position: absolute; right: 12px; bottom: 10px; left: 12px; color: #3a3140; font: 400 1.25rem/1 var(--font-hand); text-align: center; }
+
+/* Sello postal circular (fecha) */
+.sb-stamp {
+  display: grid; place-items: center; width: 92px; aspect-ratio: 1;
+  color: var(--tale-accent); border: 2px dashed currentColor; border-radius: 50%;
+  font: 600 .72rem/1.1 var(--font-body); letter-spacing: .14em; text-align: center; text-transform: uppercase;
+  transform: rotate(-9deg);
+}
+.sb-stamp b { display: block; font: 600 2rem/1 var(--font-display); font-variation-settings: var(--display-soft); letter-spacing: 0; }
+
+/* Separador dibujado */
+.sb-squiggle { display: block; width: min(220px, 60%); height: 14px; color: var(--tale-accent); }
+
+/* Burbuja de nota / diálogo */
+.sb-note {
+  position: relative; padding: 1.1em 1.3em;
+  color: var(--tale-ink); background: var(--tale-paper);
+  border: 2px solid var(--tale-ink); border-radius: 22px 22px 22px 6px;
+  font-family: var(--font-body);
+}
+
+/* Utilidad de accesibilidad */
+.sb-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-button, .sb-button:hover { transition: none; transform: none; }
+}

@@ -1,6 +1,8 @@
 export const CONFIG = {
   specialName: "Zoraya",
-  galaxyParticles: 18000,
+  // Partículas pintadas (polen, pétalos, destellos, florecitas): menos que los
+  // antiguos puntos de luz porque cada una es más grande y tiene forma propia.
+  galaxyParticles: 7500,
   flowerCount: 80,
   autoRotate: true,
   enableSound: true,

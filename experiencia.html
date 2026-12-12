@@ -3,15 +3,37 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#11140f" />
+    <meta name="theme-color" content="#fdeee9" />
     <title>Un momento para ti · Un pequeño universo</title>
-    <link rel="stylesheet" href="menu.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="shared/storybook.css" />
     <link rel="stylesheet" href="experience.css" />
     <script defer src="experiences/experience.js"></script>
   </head>
-  <body class="experience-page" hidden>
-    <header class="collection-header"><a class="collection-brand" href="/"><span>✳</span> Un pequeño universo</a><a class="back-link" href="/">Volver a los recuerdos</a></header>
-    <main class="dedicated-experience"><div id="experience-symbol" class="experience-symbol" aria-hidden="true"></div><p id="experience-date" class="intro-overline"></p><h1 id="experience-title"></h1><p id="experience-description" class="collection-copy"></p><p class="experience-note">Este pequeño momento fue preparado con cariño, solo para ti.</p></main>
-    <footer class="collection-footer"><span>HECHO CON CARIÑO, SIN PRISA</span></footer>
+  <body class="sb-page xp-page" hidden>
+    <div class="xp-backdrop" aria-hidden="true">
+      <div class="xp-wall" id="xp-wall"></div>
+      <div class="xp-garland" id="xp-garland"></div>
+      <div class="xp-floaters" id="xp-floaters"></div>
+      <div class="xp-ground" id="xp-ground"></div>
+    </div>
+    <header class="xp-header">
+      <a class="xp-brand" href="/" aria-label="Volver a la colección"><i data-icon="sparkle"></i><span>Un pequeño universo</span></a>
+      <a class="xp-back" href="/"><i data-icon="arrow-left"></i><span>Volver a los recuerdos</span></a>
+    </header>
+    <main class="xp-main">
+      <section class="xp-intro" aria-labelledby="experience-title">
+        <p class="sb-stamp xp-stamp" id="experience-date"></p>
+        <p class="sb-kicker xp-kicker" id="xp-kicker"></p>
+        <h1 class="sb-display xp-title" id="experience-title"></h1>
+        <p class="xp-description" id="experience-description"></p>
+        <p class="sb-hand xp-prompt" id="xp-prompt"></p>
+        <button class="sb-button xp-action" id="xp-action" type="button"></button>
+      </section>
+      <section class="xp-stage" id="xp-stage" aria-label="Momento interactivo"></section>
+    </main>
+    <footer class="xp-footer"><span class="sb-hand">Hecho con cariño, sin prisa</span></footer>
+    <div class="xp-fx" id="xp-fx" aria-hidden="true"></div>
   </body>
 </html>

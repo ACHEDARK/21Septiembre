@@ -10,7 +10,39 @@ import {
   supportNotes,
   MessageBag,
 } from "./messages.js";
+import { icon, mountIcons, setIcon } from "./shared/icons.js";
+import {
+  bloomMarkup,
+  mountDefs,
+  mountIntroScene,
+  noteFlowerMarkup,
+} from "./flores-scene.js";
 const $ = (id) => document.getElementById(id);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Ilustraciones e iconos del cuento: se montan antes de mostrar la página.
+mountDefs();
+const introParallax = mountIntroScene($("intro-scene"), {
+  reducedMotion: reduced,
+});
+$("secret-bloom").innerHTML = bloomMarkup();
+document
+  .querySelector(".note-card")
+  .insertAdjacentHTML("beforeend", noteFlowerMarkup());
+mountIcons(document);
+const CHAPTERS = {
+  light: "Capítulo uno · El principio de la luz",
+  garden: "Capítulo dos · Un jardín entre las estrellas",
+  remains: "Capítulo tres · Lo que permanece",
+  secret: "Un pequeño secreto entre las estrellas",
+};
+// Icono de cada sorpresa de las estrellas de color (y de la nota sin estrella).
+const secretIcons = {
+  heart: "heart",
+  comet: "comet",
+  rain: "star",
+  constellation: "sparkle",
+  note: "envelope",
+};
 const audio = new AmbientAudio();
 const music = new MusicPlayer();
 let galaxy;
@@ -56,15 +88,25 @@ const secretDescriptions = {
   constellation: "una señal pequeña entre las estrellas",
   note: "una luz que llegó justo a tiempo",
 };
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (reduced) {
   CONFIG.autoRotate = false;
   CONFIG.cameraSpeed = 0;
 }
 const poem = document.querySelector(".poem");
-function show(text, category = "", duration = 8, priority = false) {
+function show(
+  text,
+  category = "",
+  duration = 8,
+  priority = false,
+  icons = null,
+) {
   if (!priority && messageLock > 0) return false;
-  pending = { text, category, duration };
+  pending = {
+    text,
+    category,
+    duration,
+    icons: icons ?? (category ? ["flower"] : []),
+  };
   if (priority) messageLock = duration + 0.65;
   poem.classList.remove("visible");
   transition = 0.65;
@@ -81,12 +123,26 @@ function wake() {
   activity = performance.now();
   $("controls").classList.remove("idle");
 }
+// Etiqueta de categoría: iconos dibujados y texto seguro (nunca HTML del mensaje).
+function renderCategory(text, icons) {
+  const category = $("category");
+  category.replaceChildren();
+  if (!text && !icons.length) return;
+  const holder = document.createElement("span");
+  holder.className = "category-icons";
+  holder.innerHTML = icons.map((name) => icon(name)).join("");
+  category.append(holder);
+  if (text) {
+    const label = document.createElement("span");
+    label.textContent = text;
+    category.append(label);
+  }
+}
 function updateSoundButton(enabled, mutedByUser = false) {
   const button = $("sound");
-  const icon = $("sound-icon");
   const label = $("sound-label");
-  if (!button || !icon || !label) return;
-  icon.textContent = enabled || !mutedByUser ? "♫" : "🔇";
+  if (!button || !label) return;
+  setIcon(button, enabled || !mutedByUser ? "music-on" : "music-off");
   label.textContent = enabled || !mutedByUser ? "Música" : "Silencio";
   button.classList.toggle("music-ready", !enabled && !mutedByUser);
   button.classList.toggle("is-muted", !enabled);
@@ -129,6 +185,7 @@ function reset() {
   $("controls").hidden = true;
   $("intro-footer").hidden = false;
   $("veil").style.opacity = "0";
+  $("veil").classList.remove("is-ended");
   $("floating").replaceChildren();
   closeNote();
   $("title").textContent = "";
@@ -138,7 +195,7 @@ function reset() {
   lastHover = 0;
   $("last").disabled = false;
   document.body.classList.remove("paused");
-  $("pause").textContent = "Ⅱ";
+  setIcon($("pause"), "pause");
   $("pause").setAttribute("aria-pressed", "false");
   $("pause").setAttribute("aria-label", "Pausar");
   audio.mute();
@@ -195,7 +252,7 @@ function begin() {
     ? `Para ti, ${name}.`
     : `Un cielo para ti, ${name}.`;
   $("subtitle").textContent = "Feliz Día de las Flores Amarillas";
-  $("chapter").textContent = "01 — EL PRINCIPIO DE LA LUZ";
+  $("chapter").textContent = CHAPTERS.light;
   $("hint").textContent =
     "Mueve el universo · toca una flor · toca una estrella de color para abrir una nota";
   $("back").focus({ preventScroll: true });
@@ -242,7 +299,7 @@ $("music-track").addEventListener("change", async (event) => {
 function togglePause() {
   paused = !paused;
   document.body.classList.toggle("paused", paused);
-  $("pause").textContent = paused ? "▷" : "Ⅱ";
+  setIcon($("pause"), paused ? "play" : "pause");
   $("pause").setAttribute("aria-label", paused ? "Reanudar" : "Pausar");
   $("pause").setAttribute("aria-pressed", String(paused));
   audio.suspend(paused);
@@ -255,10 +312,11 @@ function openNote(note, star = null) {
   const selectedStar = star || activeStar;
   $("note-title").textContent = note.title;
   $("note-text").textContent = note.text;
-  $("note").dataset.secret = selectedStar?.userData?.secretType || "note";
-  $("note").querySelector(".note-signature").textContent = selectedStar
-    ? `✦ ${secretDescriptions[selectedStar.userData.secretType]}`
-    : secretDescriptions.note;
+  const secretType = selectedStar?.userData?.secretType || "note";
+  $("note").dataset.secret = secretType;
+  setIcon($("note").querySelector(".note-orbit"), secretIcons[secretType]);
+  $("note").querySelector(".note-signature-text").textContent =
+    secretDescriptions[secretType];
   $("note").classList.add("open");
   $("note").setAttribute("aria-hidden", "false");
   noteOpen = true;
@@ -291,7 +349,7 @@ function finale() {
   $("floating").replaceChildren();
   $("title").textContent = "";
   $("subtitle").textContent = "";
-  $("chapter").textContent = "03 — LO QUE PERMANECE";
+  $("chapter").textContent = CHAPTERS.remains;
   $("hint").textContent = "Un nombre. Un instante. Un pequeño infinito.";
   poem.classList.remove("visible");
   pending = null;
@@ -311,7 +369,7 @@ function secret() {
   $("secret-bloom")?.classList.remove("visible");
   $("secret-bloom")?.classList.toggle("visible", special);
   $("secret-bloom")?.setAttribute("aria-hidden", String(!special));
-  $("chapter").textContent = "UN PEQUEÑO SECRETO ENTRE LAS ESTRELLAS";
+  $("chapter").textContent = CHAPTERS.secret;
   if (special) {
     $("title").textContent = "Entre las estrellas, siempre.";
     $("subtitle").textContent = "Para ti, mi pinguinita";
@@ -342,7 +400,7 @@ function returnToUniverse() {
     ? `Para ti, ${name}.`
     : `Un cielo para ti, ${name}.`;
   $("subtitle").textContent = "Feliz Día de las Flores Amarillas";
-  $("chapter").textContent = "02 — UN JARDÍN ENTRE LAS ESTRELLAS";
+  $("chapter").textContent = CHAPTERS.garden;
   $("hint").textContent =
     "La galaxia sigue aquí · toca una flor · descubre una nueva sorpresa";
   $("last").disabled = false;
@@ -357,7 +415,10 @@ function floating(text, x, y) {
     return;
   const el = document.createElement("span");
   el.className = "floating-word";
-  el.textContent = text;
+  el.innerHTML = icon("sparkle-small");
+  const words = document.createElement("span");
+  words.textContent = text;
+  el.append(words);
   el.style.left = `${Math.min(75, Math.max(5, x))}%`;
   el.style.top = `${Math.min(58, Math.max(32, y))}%`;
   $("floating").append(el);
@@ -389,17 +450,14 @@ $("universe").addEventListener("pointerup", (e) => {
         text: "Los días difíciles pasan. Sigue a tu ritmo, cuida tu corazón y deja que mañana traiga un poquito más de luz.",
       });
     const surprise = special ? surpriseBag.next() : null;
-    if (surprise) show(surprise.text, `✦ ${surprise.category}`, 10, true);
     const secretType = flower.userData.secretType;
+    if (surprise)
+      show(surprise.text, surprise.category, 10, true, [
+        secretIcons[secretType],
+      ]);
     galaxy.burst(flower.position, {
       count: secretType === "heart" ? 180 : 150,
-      firework: secretType !== "heart" && secretType !== "comet",
-      shape:
-        secretType === "heart"
-          ? "heart"
-          : secretType === "comet"
-            ? "comet"
-            : undefined,
+      shape: secretType,
       color:
         secretType === "heart"
           ? 0xff8fae
@@ -413,7 +471,7 @@ $("universe").addEventListener("pointerup", (e) => {
   if (flower) {
     if (special) {
       const surprise = surpriseBag.next();
-      show(surprise.text, surprise.category, 10, true);
+      show(surprise.text, surprise.category, 10, true, ["sunflower"]);
       audio.chime();
     } else next("flores", true);
     galaxy.burst(flower.position);
@@ -425,6 +483,7 @@ $("universe").addEventListener("pointerup", (e) => {
 });
 document.addEventListener("pointermove", (e) => {
   wake();
+  if (state === "intro") introParallax(e.clientX, e.clientY);
   if (!paused) galaxy?.move(e.clientX, e.clientY);
   if (
     state === "exploring" &&
@@ -524,8 +583,7 @@ function frame(now) {
         }
       }
       sequence(special ? specialSequence : friendlySequence, elapsed);
-      if (elapsed > 17)
-        $("chapter").textContent = "02 — UN JARDÍN ENTRE LAS ESTRELLAS";
+      if (elapsed > 17) $("chapter").textContent = CHAPTERS.garden;
       if (elapsed > nextMessage) {
         const automaticMessageShown = next();
         nextMessage = elapsed + CONFIG.messageSeconds;
@@ -566,6 +624,8 @@ function frame(now) {
               part.text.replaceAll("\n", " "),
               part.caption || "",
               part.seconds - 2,
+              false,
+              part.icons || [],
             );
             audio.chime();
           }
@@ -602,7 +662,7 @@ function frame(now) {
           shownStep = (special ? specialSequence : friendlySequence).length - 1;
           nextMessage = elapsed + 8;
           $("veil").style.opacity = "0";
-          $("chapter").textContent = "02 — UN JARDÍN ENTRE LAS ESTRELLAS";
+          $("chapter").textContent = CHAPTERS.garden;
         }
       }
     } else if (state === "finale") {
@@ -637,6 +697,7 @@ function frame(now) {
       if (finalAge > 54) {
         state = "ended";
         poem.classList.remove("visible");
+        $("veil").classList.add("is-ended");
         $("chapter").textContent = "";
       }
     }
@@ -644,7 +705,7 @@ function frame(now) {
       transition -= dt;
       if (transition <= 0) {
         $("message").textContent = pending.text;
-        $("category").textContent = pending.category;
+        renderCategory(pending.category, pending.icons);
         poemLife = pending.duration;
         pending = null;
         poem.classList.add("visible");
