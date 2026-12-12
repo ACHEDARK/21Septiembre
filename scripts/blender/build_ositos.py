@@ -241,8 +241,8 @@ BONES = {
     "brazo.R": ((-0.24, 0, 0.35), (-0.41, 0, 0.35), "cuerpo"),
     "mano.L": ((0.41, 0, 0.35), (0.46, 0, 0.35), "brazo.L"),
     "mano.R": ((-0.41, 0, 0.35), (-0.46, 0, 0.35), "brazo.R"),
-    "pierna.L": ((0.11, 0, 0.22), (0.11, 0, 0.0), "cuerpo"),
-    "pierna.R": ((-0.11, 0, 0.22), (-0.11, 0, 0.0), "cuerpo"),
+    "pierna.L": ((0.11, 0, 0.13), (0.11, 0, 0.0), "cuerpo"),
+    "pierna.R": ((-0.11, 0, 0.13), (-0.11, 0, 0.0), "cuerpo"),
 }
 DEFORM = ["cuerpo", "cabeza", "brazo.L", "brazo.R", "pierna.L", "pierna.R"]
 
@@ -251,7 +251,9 @@ def zone_weights(co):
     head = smoothstep(0.38, 0.48, co.z)
     side = abs(co.x)
     arm = smoothstep(0.24, 0.32, side) * smoothstep(0.22, 0.28, co.z) * (1 - head)
-    leg = (1 - smoothstep(0.13, 0.24, co.z)) * (1 - arm) * (1 - head)
+    # Solo las patitas (bajo la entrepierna) siguen a las piernas: el traje
+    # no es piel y la barriga no debe estirarse con cada paso.
+    leg = (1 - smoothstep(0.04, 0.12, co.z)) * (1 - arm) * (1 - head)
     left = smoothstep(-0.03, 0.03, co.x)
     body = max(0.0, 1 - head - arm - leg)
     return {
@@ -477,7 +479,7 @@ def suit_keep(center, normal):
     solo se abren la cara y la barriga."""
     front = center.y < 0
     face = (center.x / 0.31) ** 2 + ((center.z - 0.615) / 0.195) ** 2 < 1 and front and center.z < 0.775
-    belly = (center.x / 0.19) ** 2 + ((center.z - 0.29) / 0.16) ** 2 < 1 and front
+    belly = (center.x / 0.19) ** 2 + ((center.z - 0.3) / 0.145) ** 2 < 1 and front
     return not face and not belly and center.z > 0.045
 
 
@@ -713,8 +715,8 @@ def skate(p):
         "cabeza": [(Y, -0.1 * math.sin(p)), (X, -0.06)],
         "brazo.L": [(Y, -0.22 - 0.16 * math.sin(p + 0.6)), (Z, 0.15)],
         "brazo.R": [(Y, 0.22 - 0.16 * math.sin(p + 0.6)), (Z, -0.15)],
-        "pierna.L": [(X, 0.55 * push_l), (Y, -0.3 * push_l)],
-        "pierna.R": [(X, 0.55 * push_r), (Y, 0.3 * push_r)],
+        "pierna.L": [(X, 0.45 * push_l), (Y, -0.22 * push_l)],
+        "pierna.R": [(X, 0.45 * push_r), (Y, 0.22 * push_r)],
     }
 
 
